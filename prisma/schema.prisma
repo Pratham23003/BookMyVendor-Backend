@@ -1,0 +1,12 @@
+// Prisma 7 schema configuration for BookMyVendor
+// Business domain models (User, Vendor, Service, Booking, Quotation, Payment, etc.)
+// will be designed and added in the next phase.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

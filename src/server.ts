@@ -1,0 +1,48 @@
+import type { Server } from 'node:http';
+import { app } from './app.js';
+import { disconnectDatabase } from './config/database.js';
+import { env } from './config/env.js';
+import { logger } from './config/logger.js';
+
+let server: Server | undefined;
+
+function startServer(): void {
+  server = app.listen(env.PORT, () => {
+    logger.info(`BookMyVendor API server started`, {
+      port: env.PORT,
+      environment: env.NODE_ENV,
+      healthUrl: `http://localhost:${env.PORT}/api/v1/health`,
+      docsUrl: `http://localhost:${env.PORT}/api-docs`,
+    });
+  });
+}
+
+async function shutdown(signal: string): Promise<void> {
+  logger.info(`Received ${signal}. Starting graceful shutdown...`);
+
+  if (server) {
+    await new Promise<void>((resolve, reject) => {
+      server?.close((err) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+        resolve();
+      });
+    });
+    logger.info('HTTP server closed');
+  }
+
+  await disconnectDatabase();
+  process.exit(0);
+}
+
+process.on('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+
+process.on('SIGTERM', () => {
+  void shutdown('SIGTERM');
+});
+
+startServer();
