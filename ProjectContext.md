@@ -1,6 +1,6 @@
 # BookMyVendor — Master Project Context
 
-Context snapshot: 3 December 2026. This document consolidates the established project vision, architecture, and Phase 1 backend implementation decisions for BookMyVendor. Proposed designs for future phases must not be treated as implemented features.
+Context snapshot: 4 December 2026. This document consolidates the finalized business decisions, architectural choices, and current implementation state for BookMyVendor. Unimplemented future features must not be treated as implemented.
 
 ## 1. Instructions for the project GPT
 Act as a technical collaborator for BookMyVendor. Maintain the marketplace scope and established decisions below. Explain architecture and implementation choices clearly, including tradeoffs. Do not silently introduce new business requirements, technologies, or entities. Distinguish established requirements, proposed designs, and implemented functionality. Ask for source code before claiming knowledge of actual implementation. Prefer incremental development and reuse existing engineering patterns where appropriate. Do not assume that microservices, Redis, queues or schedulers are required for every operation. Keep this context updated when the developer explicitly changes decisions.
@@ -30,14 +30,11 @@ Example: consumer needs wedding photography on 15 January in Ludhiana with budge
 
 The central value proposition is negotiated, quotation-based booking, not merely fixed-price checkout. Service/package prices may guide discovery; the accepted quotation determines the agreed booking terms.
 
-## 5. Vendor registration and service architecture
-Reference: existing Airbnb Hotel Service. Hotel → Property → Rooms → Availability maps conceptually to Vendor → Business profile → Services → Availability.
-
-Registration flow: vendor account → business profile (business name, owner, contact, location) → services (category, description, packages, prices) → portfolio (images and previous work) → availability → published profile. Whether verification is required before publication remains open.
-
-A vendor can have multiple services and portfolio entries. A photographer may offer wedding, pre-wedding, engagement and birthday photography, each with its own description and price. The vendor profile is analogous to a Fiverr freelancer profile.
-
-Proposed models: User (authentication and role), Vendor (business information), Service (vendor offerings), Portfolio (previous work/images), Availability (dates/slots/capacity), Review (ratings and feedback). Relationships and collection boundaries are not finalized.
+## 5. Vendor registration and service architecture (Finalized Decisions)
+- **Multi-role accounts with one vendor business per user in V1:** A registered `CONSUMER` can onboard as a `VENDOR` (preserving `CONSUMER` role and adding `VENDOR` role atomically).
+- **Strong verification before public publication:** Newly onboarded vendor profiles are unverified and unpublished (`PENDING` / unpublished). Verification badges are revocable, with ranking penalties and administrative enforcement supported.
+- **No availability engine or capacity management:** BookMyVendor does **not** build a dedicated vendor availability engine, team/capacity model, or time-slot generation. Vendors manually assess enquiries and decide whether to send customized quotations.
+- **Multiple services & categories:** A vendor can offer multiple services across administrator-managed categories (with indicative starting prices; customized quotations determine actual booking prices).
 
 ## 6. Airbnb booking implementation reference
 The developer previously discussed an Airbnb implementation using Redis distributed locking with Redlock, pending bookings, UUID idempotency keys, Prisma transactions, SQL row-level locking with FOR UPDATE and booking status transitions.
@@ -48,16 +45,15 @@ Phase 2: client submits idempotency key → begin DB transaction → retrieve/lo
 
 Purpose: Redis coordinates concurrent requests; lock TTL prevents indefinite locks; idempotency prevents repeated processing; transactions make related database writes atomic; FOR UPDATE serializes competing SQL row updates. This is a two-step application workflow, not distributed two-phase commit. The description is a discussion summary, not independently verified source code.
 
-## 7. Adapted BookMyVendor booking design (proposed)
-Accepted quotation → validate availability → acquire Redis lock if useful → create PENDING booking and reserve capacity → process payment → verify payment → update booking transactionally → CONFIRMED → COMPLETED after delivery.
+## 7. Booking, quotation, cancellation & settlement rules (Finalized Business Decisions — Not Yet Implemented)
+- **Quotation workflow:** Consumer submits enquiry → Vendor manually assesses feasibility and sends customized quotation (**default validity: 48 hours**, customizable by vendor).
+- **Approval & payment window:** Consumer accepts quotation → **Final vendor approval required within 24 hours** before payment → Consumer must complete payment within **30 minutes** after vendor approval.
+- **Advance & balance payments:** Vendor-defined advance payment, with remaining balances processed through the platform.
+- **Cancellation policies:** Standardized **Flexible**, **Moderate**, and **Strict** cancellation policies.
+- **Commission & settlements:** Default platform commission of **10%** (configurable by administrators) and **milestone-based vendor settlements**.
+- **Concurrency & idempotency (future phase):** PostgreSQL transactions, row-level locking (`SELECT ... FOR UPDATE`), unique constraints, and idempotency keys will protect booking and payment transitions. Redis is not used in Phase 1–3.2.
 
-Prevent double booking: two consumers may request the same photographer for overlapping times. A caterer or decoration business may have multiple teams and support simultaneous bookings. Availability and capacity must represent the real constrained resource, not automatically the entire vendor or each service independently.
-
-Previously suggested conceptual Redis key: `vendor:${vendorId}:service:${serviceId}:slot:${dateTime}`. This is not finalized. It is insufficient by itself for overlapping arbitrary intervals or resources shared across services. Choose lock granularity after defining availability/capacity rules. PostgreSQL must enforce the actual booking invariant through unique constraints, transactions, and row-level locking (`SELECT ... FOR UPDATE`) or atomic conditional updates. Redis is optional additional coordination, not the sole correctness guarantee. Do not hold a short-lived distributed lock across customer payment interaction; use durable expiring reservations if implementing holds. These are engineering clarifications, not established business requirements.
-
-Idempotency example: `{ "bookingId": 123, "idempotencyKey": "550e8400-e29b-41d4-a716-446655440000" }`. Retried requests should return the existing operation result rather than create duplicate bookings or payments. Scope keys to operations/users as appropriate; payment gateway idempotency and webhook deduplication may also be necessary.
-
-Proposed booking statuses: PENDING, CONFIRMED, COMPLETED, REJECTED, CANCELLED, EXPIRED. Proposed payment statuses: PENDING, SUCCESSFUL, FAILED. Maintain payment status separately. Exact transitions, expiry, cancellation and refunds are not finalized.
+Proposed booking statuses: PENDING, CONFIRMED, COMPLETED, REJECTED, CANCELLED, EXPIRED. Proposed payment statuses: PENDING, SUCCESSFUL, FAILED. Maintain payment status separately.
 
 ## 8. Proposed data models
 These are discussion-level fields, not final Prisma schemas. PostgreSQL identifiers (e.g., UUID or CUID) and foreign-key relations will be finalized in Phase 2.
@@ -112,9 +108,9 @@ Mapping: hotel registration → vendor registration; hotel profile → vendor pr
 Reuse layered architecture, validation, logging, transactions, idempotency and asynchronous jobs where justified. Do not blindly copy room generation. Vendor registration and normal service creation can be synchronous APIs. Potential background jobs: availability maintenance (if needed), bulk portfolio processing, notifications, reservation expiry. The latter are candidate use cases, not implemented features.
 
 ## 10. Application architecture and stack
-Established backend stack (Phase 1): Node.js (`>= 22.12.0`), TypeScript (ES Modules, strict mode), Express 5, PostgreSQL (hosted on Neon DB for shared/cloud dev, with Docker PostgreSQL option for local), Prisma 7 (`@prisma/adapter-pg`), Zod validation, Winston logging, Helmet, CORS, Swagger/OpenAPI (`/api-docs`), and `tsx`.
+Established backend stack (Phase 1–3.3): Node.js (`>= 22.12.0`), TypeScript (ES Modules, strict mode), Express 5, PostgreSQL (hosted on Neon DB for shared/cloud dev, with Docker PostgreSQL option for local), Prisma 7 (`@prisma/adapter-pg`), Better Auth (database-backed sessions + HTTP-only cookies, `User`/`Account`/`Session`/`Verification`/`UserRole`), Nodemailer SMTP (`MAIL_PROVIDER=smtp|dev-file`), Cloudinary + Multer (`Vendor` brand assets, `Portfolio`, `PortfolioMedia`), Zod validation, Winston logging, Helmet, CORS, Swagger/OpenAPI (`/api-docs`), and `tsx`.
 Established frontend direction: React + TypeScript + Tailwind CSS (maintained in a separate repository by Aarti).
-Future/unimplemented technologies (do not add prematurely): authentication (JWT vs. Better Auth — pending Phase 2 decision), Redis (optional locks/cache/queues), BullMQ (background jobs), Socket.IO (real-time messaging/notifications), cloud media storage, payment gateway, email service.
+Future/unimplemented technologies (do not add prematurely): payment gateway, Redis (optional locks/cache/queues), BullMQ (background jobs), Socket.IO (real-time messaging/notifications).
 
 Frontend (consumer/vendor/admin interfaces) communicates via HTTP APIs (and optionally WebSocket in future phases) with the Node/Express modular-monolith backend. Backend handles authentication, authorization, business logic, and persistence in PostgreSQL via Prisma. Specific payment gateway, storage provider, and deployment topology are not finalized. Logical modularity does not imply separate deployed microservices.
 
@@ -125,9 +121,8 @@ Frontend (consumer/vendor/admin interfaces) communicates via HTTP APIs (and opti
 | Vendor Management | Business profile management |
 | Service Management | Services, packages, pricing |
 | Portfolio | Previous work/media |
-| Vendor Discovery | Search and filtering |
-| Availability | Dates, slots, capacity |
-| Messaging | Consumer-vendor communication |
+| Vendor Discovery | Search and filtering (future) |
+| Messaging | Consumer-vendor communication (future) |
 | Quotation | Customized offers and acceptance/rejection |
 | Booking | Reservation lifecycle and concurrency protection |
 | Payment | Payment processing and verification |
@@ -162,35 +157,25 @@ Admin UI is supporting and not fully specified.
 - **Backend repository:** `https://github.com/Pratham23003/BookMyVendor-Backend` (branch: `main`), led by Pratham Deora.
 - **Frontend:** Maintained separately by Aarti (scaffolding started in Lovable).
 - **Workflow:** Antigravity IDE + GitHub for version control.
-- **Current Phase 1 state (verified):** Backend project initialized with TypeScript (ESM), Express 5, Zod env validation, Winston logging, centralized error handling, Prisma 7 + `@prisma/adapter-pg` connected to Neon DB (`GET /api/v1/health` and `GET /api/v1/health/db` verified `200 OK`), and Swagger/OpenAPI docs at `/api-docs`. See `progress.md` for full verification details.
+- **Current Phase 1–3.3 state (implemented):** Backend initialized with TypeScript (ESM), Express 5, Zod env validation, Winston logging, centralized error handling, Prisma 7 + `@prisma/adapter-pg` on Neon DB, Swagger/OpenAPI docs at `/api-docs`, Better Auth + Nodemailer SMTP support, `Vendor` onboarding & profile management, `Category` CRUD + seed, `Service` CRUD, and `Portfolio` / `PortfolioMedia` / vendor brand media management with Cloudinary. See `progress.md` for full verification details.
 
-## 14. Proposed development roadmap
-1. Phase 1 — Backend initialization (Done): TypeScript, Express 5, Prisma 7 + Neon DB, logging, error handling, health checks, Swagger docs.
-2. Phase 2 — Schema & authentication: Finalize JWT vs. Better Auth, core Prisma models, consumer/vendor registration, role authorization.
-3. Vendor management: profiles, categories, services, portfolio, pricing, availability.
-4. Discovery: listings, search/filter, profiles, galleries.
-5. Communication: messaging, Socket.IO, notifications.
-6. Quotations: enquiries, create offers, accept/reject.
-7. Booking: availability validation, reservation creation, concurrency, idempotency, lifecycle.
-8. Payments: gateway integration, verification, confirmation, payment records.
-9. Finalization: reviews, admin, testing, deployment.
-
-Items 2–9 represent proposed sequencing, not completed work.
+## 14. Development roadmap
+1. **Phase 1 — Backend initialization (Implemented):** TypeScript (ESM), Express 5, Prisma 7 + Neon PostgreSQL, Winston logging, centralized error handling, health checks, Swagger docs.
+2. **Phase 2 — Authentication & authorization (Implemented):** Better Auth (database-backed sessions, HTTP-only cookies), `User`/`Account`/`Session`/`Verification`/`UserRole`, mandatory email verification, password reset, Nodemailer SMTP support, `requireAuth`/`requireRoles`, `CONSUMER` default role, CLI `admin:create`.
+3. **Phase 3.1 & 3.2 — Vendor onboarding & service management (Implemented):** `Vendor`, `Category`, `Service` models, consumer-to-vendor onboarding transaction, admin-managed categories + idempotent seed, vendor profile & service CRUD.
+4. **Phase 3.3 — Portfolio & media management (Implemented):** Cloudinary integration, `Portfolio` & `PortfolioMedia`, vendor logo/cover replacement & removal, binary image validation, upload rate limiting, concurrency-safe limits, compensating cleanup.
+5. **Phase 3.4 — Vendor verification, trust & administrative enforcement (Implemented):** Encrypted verification document storage in Neon PostgreSQL (`AES-256-GCM`), vendor phone OTP boundary, draft/review/approval/rejection workflow, publication eligibility controls, administrative enforcement (`WARNING`, `RANKING_PENALTY`, `VERIFICATION_REVOCATION`, `UNPUBLICATION`, `SUSPENSION`, `BOOKING_RESTRICTION`, `PERMANENT_BAN`), and append-only `AuditLog`.
+6. **Future phases (Not Yet Implemented):** Phase 4 public vendor discovery/search/ranking, messaging, quotations (48h default validity), vendor approval (24h) & payment (30m) booking lifecycle, advance/balance payments, 10% commission & milestone settlements, reviews, notifications.
 
 ## 15. Decision register
-Established: event vendor marketplace; consumer and vendor primary roles; admin supporting; no standalone event creation; Airbnb-inspired vendor registration; Fiverr-style profiles/portfolio; customized quotation-based bookings; platform payments; TypeScript + Express 5 + PostgreSQL (Neon DB) + Prisma 7 backend; modular monolith layered architecture; React + TypeScript + Tailwind CSS frontend (separate repo); warm editorial UI direction; Antigravity + GitHub workflow.
+Finalized business & architecture decisions:
+- Event vendor marketplace; consumer and vendor primary roles; admin supporting; **no standalone Event entity**; **no availability/capacity/slot-generation engine**.
+- Multi-role accounts with **one vendor business per user in V1**; `UUID v7` for business entities; Better Auth with database-backed sessions & HTTP-only cookies.
+- Modular monolith (`Router → Middleware/Validation → Controller → Service → Repository → Prisma → PostgreSQL`).
+- Customized quotation-based bookings (48h default quotation validity, 24h vendor approval deadline, 30m payment deadline after approval); vendor-defined advance + platform balance; Flexible/Moderate/Strict cancellation policies; 10% default commission (admin-configurable); milestone-based vendor settlements.
+- Strong vendor identity & business verification before public publication; revocable badges, ranking penalties, and administrative enforcement.
 
-Proposed engineering choices: PostgreSQL transactions, `FOR UPDATE` row locking, and idempotency keys for booking protection; Redis/BullMQ/Socket.IO in later phases only where justified; model fields and statuses above; development roadmap. Exact Phase 2+ implementation remains subject to design and code review.
-
-Open business decisions explicitly discussed:
-1. Availability: daily, individual time slots or service-specific capacity? How are shared teams and overlapping bookings handled?
-2. Quotation validity: how long is an offer valid?
-3. Payment model: full payment or advance/deposit?
-4. Cancellation: what happens when consumer or vendor cancels?
-5. Vendor verification: required before publication?
-6. Payment distribution: commission and vendor payouts?
-
-Additional technical questions to resolve during implementation (not previously finalized): payment gateway, refund and expiry handling, database indexes and reservation invariants, messaging persistence, media storage, authentication details, API contracts, deployment architecture, whether to start with a modular monolith or independently deployed services.
+Open technical / production-readiness items for future phases: production SMS OTP provider, production malware scanner (e.g., internal ClamAV daemon), admin MFA/step-up enforcement, payment gateway selection & webhook verification, refund and expiry job execution, notification delivery channels, and deployment topology.
 
 ## 16. Guiding principles
 Keep the initial system manageable while preserving correctness. Separate logical responsibilities. Adapt Airbnb patterns to event-service capacity rather than treating every vendor as a hotel room. Keep the database authoritative. Verify payment server-side before confirmation. Preserve idempotency and authorization. Do not add unnecessary event management features or infrastructure. Ask the developer to resolve open business rules before finalizing affected schemas and APIs.

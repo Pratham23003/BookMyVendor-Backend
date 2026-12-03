@@ -28,9 +28,133 @@ const envSchema = z.object({
       'DIRECT_URL must be a valid PostgreSQL connection string (postgresql:// or postgres://)'
     ),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+  BETTER_AUTH_SECRET: z
+    .string()
+    .min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
+  BETTER_AUTH_URL: z
+    .string()
+    .url('BETTER_AUTH_URL must be a valid URL')
+    .default('http://localhost:5000'),
+  TRUSTED_ORIGINS: z.string().optional(),
+  MAIL_PROVIDER: z.enum(['dev-file', 'smtp']).default('dev-file'),
+  SMTP_HOST: z.string().trim().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((val) => val === 'true'),
+  SMTP_USER: z.string().trim().min(1).optional(),
+  SMTP_PASS: z.string().min(1).optional(),
+  MAIL_FROM: z.string().trim().min(1).optional(),
+  CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
+  CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
+  CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
+  VERIFICATION_ENCRYPTION_KEY: z
+    .string()
+    .trim()
+    .regex(
+      /^[0-9a-fA-F]{64}$/,
+      'VERIFICATION_ENCRYPTION_KEY must be a 64-character hex string (256-bit key)'
+    )
+    .optional(),
+  VERIFICATION_ENCRYPTION_KEY_VERSION: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .default(1),
+  VERIFICATION_PREVIOUS_ENCRYPTION_KEYS: z.string().trim().optional(),
+  VERIFICATION_MAX_DOCUMENT_SIZE_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(2097152),
+  VERIFICATION_MAX_DOCUMENTS_PER_APPLICATION: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .default(10),
+  VERIFICATION_MAX_STORAGE_PER_VENDOR_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(20971520),
+  VERIFICATION_GLOBAL_STORAGE_LIMIT_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(314572800),
+  VERIFICATION_DOCUMENT_RETENTION_DAYS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .default(30),
+  VERIFICATION_LIVE_COLLECTION_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((val) => val === 'true'),
+  SMS_PROVIDER: z.enum(['dev-file', 'disabled']).default('dev-file'),
+  MALWARE_SCANNER_MODE: z
+    .enum(['synthetic-dev', 'disabled'])
+    .default('synthetic-dev'),
   LOG_LEVEL: z
     .enum(['error', 'warn', 'info', 'http', 'debug'])
     .default('debug'),
+}).superRefine((data, ctx) => {
+  if (data.NODE_ENV === 'production') {
+    if (data.MAIL_PROVIDER !== 'smtp') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_PROVIDER'],
+        message: 'MAIL_PROVIDER must be set to "smtp" in production',
+      });
+    }
+    if (!data.CLOUDINARY_CLOUD_NAME) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CLOUDINARY_CLOUD_NAME'],
+        message: 'CLOUDINARY_CLOUD_NAME is required in production',
+      });
+    }
+    if (!data.CLOUDINARY_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CLOUDINARY_API_KEY'],
+        message: 'CLOUDINARY_API_KEY is required in production',
+      });
+    }
+    if (!data.CLOUDINARY_API_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CLOUDINARY_API_SECRET'],
+        message: 'CLOUDINARY_API_SECRET is required in production',
+      });
+    }
+  }
+
+  if (data.MAIL_PROVIDER === 'smtp') {
+    if (!data.SMTP_HOST) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_HOST'],
+        message: 'SMTP_HOST is required when MAIL_PROVIDER=smtp',
+      });
+    }
+    if (!data.SMTP_USER) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_USER'],
+        message: 'SMTP_USER is required when MAIL_PROVIDER=smtp',
+      });
+    }
+    if (!data.SMTP_PASS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_PASS'],
+        message: 'SMTP_PASS is required when MAIL_PROVIDER=smtp',
+      });
+    }
+  }
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -51,3 +175,9 @@ export const env = parsed.data;
 export const corsOrigins: string[] = env.CORS_ORIGIN.split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
+
+export const trustedOrigins: string[] = env.TRUSTED_ORIGINS
+  ? env.TRUSTED_ORIGINS.split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean)
+  : Array.from(new Set([...corsOrigins, env.BETTER_AUTH_URL]));

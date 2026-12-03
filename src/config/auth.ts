@@ -1,0 +1,113 @@
+import { betterAuth } from 'better-auth';
+import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { APIError } from 'better-auth/api';
+import { AccountStatus, Role } from '../generated/prisma/enums.js';
+import { sendTransactionalEmail } from '../utils/email.js';
+import { prisma } from './database.js';
+import { env, trustedOrigins } from './env.js';
+import { logger } from './logger.js';
+
+const SEVEN_DAYS_IN_SECONDS = 60 * 60 * 24 * 7;
+const ONE_DAY_IN_SECONDS = 60 * 60 * 24;
+
+export const auth = betterAuth({
+  secret: env.BETTER_AUTH_SECRET,
+  baseURL: env.BETTER_AUTH_URL,
+  trustedOrigins,
+  database: prismaAdapter(prisma, {
+    provider: 'postgresql',
+  }),
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    minPasswordLength: 8,
+    maxPasswordLength: 128,
+    async sendResetPassword({ user, url }) {
+      await sendTransactionalEmail({
+        to: user.email,
+        subject: 'Reset your BookMyVendor password',
+        text: `Reset your password using this link: ${url}`,
+        actionUrl: url,
+        purpose: 'password-reset',
+      });
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    sendOnSignIn: true,
+    autoSignInAfterVerification: false,
+    async sendVerificationEmail({ user, url }) {
+      await sendTransactionalEmail({
+        to: user.email,
+        subject: 'Verify your BookMyVendor email address',
+        text: `Verify your email address using this link: ${url}`,
+        actionUrl: url,
+        purpose: 'email-verification',
+      });
+    },
+  },
+  session: {
+    expiresIn: SEVEN_DAYS_IN_SECONDS,
+    updateAge: ONE_DAY_IN_SECONDS,
+    storeSessionInDatabase: true,
+  },
+  user: {
+    additionalFields: {
+      status: {
+        type: 'string',
+        required: false,
+        defaultValue: AccountStatus.ACTIVE,
+        input: false,
+      },
+    },
+  },
+  advanced: {
+    useSecureCookies: env.NODE_ENV === 'production',
+    defaultCookieAttributes: {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: env.NODE_ENV === 'production',
+      path: '/',
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          await prisma.userRole.upsert({
+            where: {
+              userId_role: {
+                userId: user.id,
+                role: Role.CONSUMER,
+              },
+            },
+            update: {},
+            create: {
+              userId: user.id,
+              role: Role.CONSUMER,
+            },
+          });
+          logger.info('Assigned default CONSUMER role to new user', {
+            userId: user.id,
+          });
+        },
+      },
+    },
+    session: {
+      create: {
+        before: async (session) => {
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: { status: true },
+          });
+
+          if (!user || user.status !== AccountStatus.ACTIVE) {
+            throw new APIError('FORBIDDEN', {
+              message: 'Account is not active. Please contact support.',
+            });
+          }
+        },
+      },
+    },
+  },
+});

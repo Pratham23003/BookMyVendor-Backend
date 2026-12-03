@@ -1,0 +1,118 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import nodemailer from 'nodemailer';
+import type Mail from 'nodemailer/lib/mailer/index.js';
+import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
+
+export interface TransactionalEmailPayload {
+  to: string;
+  subject: string;
+  text: string;
+  actionUrl: string;
+  purpose: 'email-verification' | 'password-reset';
+}
+
+const DEV_EMAIL_LOG_PATH = path.resolve(process.cwd(), 'logs', 'dev-emails.jsonl');
+
+let smtpTransporter: Mail | undefined;
+
+function getSmtpTransporter(): Mail {
+  if (smtpTransporter) {
+    return smtpTransporter;
+  }
+
+  smtpTransporter = nodemailer.createTransport({
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
+    secure: env.SMTP_SECURE,
+    auth: {
+      user: env.SMTP_USER,
+      pass: env.SMTP_PASS,
+    },
+  });
+
+  return smtpTransporter;
+}
+
+function escapeHtml(input: string): string {
+  return input
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function buildEmailHtml(payload: TransactionalEmailPayload): string {
+  const safeUrl = escapeHtml(payload.actionUrl);
+  const heading =
+    payload.purpose === 'email-verification'
+      ? 'Verify your BookMyVendor email'
+      : 'Reset your BookMyVendor password';
+  const buttonLabel =
+    payload.purpose === 'email-verification'
+      ? 'Verify Email'
+      : 'Reset Password';
+
+  return `
+    <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #542814; background: #FBFAF5; padding: 24px; border-radius: 8px;">
+      <h2 style="margin-top: 0;">${heading}</h2>
+      <p>${escapeHtml(payload.text)}</p>
+      <p style="margin: 24px 0;">
+        <a href="${safeUrl}" style="background: #A84B37; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 6px; display: inline-block; font-weight: bold;">
+          ${buttonLabel}
+        </a>
+      </p>
+      <p style="font-size: 12px; color: #666;">If you did not request this, you can safely ignore this email.</p>
+    </div>
+  `.trim();
+}
+
+/**
+ * Sends transactional auth emails via Nodemailer SMTP when `MAIL_PROVIDER=smtp`,
+ * or captures them locally in `logs/dev-emails.jsonl` when `MAIL_PROVIDER=dev-file` (non-production only).
+ */
+export async function sendTransactionalEmail(
+  payload: TransactionalEmailPayload
+): Promise<void> {
+  if (env.MAIL_PROVIDER === 'smtp') {
+    const transporter = getSmtpTransporter();
+    const info = await transporter.sendMail({
+      from: env.MAIL_FROM ?? env.SMTP_USER,
+      to: payload.to,
+      subject: payload.subject,
+      text: payload.text,
+      html: buildEmailHtml(payload),
+    });
+
+    logger.info('Transactional email sent via SMTP', {
+      purpose: payload.purpose,
+      recipient: payload.to,
+      messageId: info.messageId,
+    });
+    return;
+  }
+
+  if (env.NODE_ENV === 'production') {
+    throw new Error(
+      'MAIL_PROVIDER must be set to "smtp" in production.'
+    );
+  }
+
+  await fs.mkdir(path.dirname(DEV_EMAIL_LOG_PATH), { recursive: true });
+  const record = {
+    timestamp: new Date().toISOString(),
+    to: payload.to,
+    subject: payload.subject,
+    purpose: payload.purpose,
+    actionUrl: payload.actionUrl,
+  };
+  await fs.appendFile(DEV_EMAIL_LOG_PATH, `${JSON.stringify(record)}\n`, 'utf8');
+
+  logger.info('Development auth email captured locally', {
+    purpose: payload.purpose,
+    recipient: payload.to,
+    sink: 'logs/dev-emails.jsonl',
+  });
+}

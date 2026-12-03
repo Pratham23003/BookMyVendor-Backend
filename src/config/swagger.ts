@@ -29,6 +29,44 @@ const swaggerOptions: swaggerJsdoc.Options = {
         name: 'Health',
         description: 'Service liveness and database readiness endpoints',
       },
+      {
+        name: 'Auth',
+        description:
+          'Session profile and role-protected authorization endpoints (Better Auth cookie auth is mounted at /api/auth/*)',
+      },
+      {
+        name: 'Categories',
+        description:
+          'Public active service categories and ADMIN category management',
+      },
+      {
+        name: 'Vendors',
+        description: 'Vendor onboarding and private business profile management',
+      },
+      {
+        name: 'Services',
+        description: 'Vendor-owned service management (indicative pricing)',
+      },
+      {
+        name: 'Portfolio',
+        description: 'Vendor portfolio items and Cloudinary image uploads',
+      },
+      {
+        name: 'Verification',
+        description: 'Vendor phone OTP and verification application workflows',
+      },
+      {
+        name: 'Admin Verification',
+        description: 'Administrative verification review and encrypted document retrieval',
+      },
+      {
+        name: 'Admin Enforcement',
+        description: 'Warnings, ranking penalties, revocation, suspension, reinstatement, and bans',
+      },
+      {
+        name: 'Audit',
+        description: 'Append-only administrative audit logs',
+      },
     ],
     components: {
       schemas: {
