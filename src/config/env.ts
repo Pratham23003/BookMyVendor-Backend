@@ -99,6 +99,11 @@ const envSchema = z.object({
     .default('synthetic-dev'),
   PAYMENT_PROVIDER: z.enum(['dev-test', 'disabled']).default('dev-test'),
   PAYMENT_WEBHOOK_SECRET: z.string().trim().min(16).optional(),
+  ENABLE_API_DOCS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((val) => val === 'true'),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
   LOG_LEVEL: z
     .enum(['error', 'warn', 'info', 'http', 'debug'])
     .default('debug'),
@@ -130,6 +135,17 @@ const envSchema = z.object({
         code: 'custom',
         path: ['CLOUDINARY_API_SECRET'],
         message: 'CLOUDINARY_API_SECRET is required in production',
+      });
+    }
+    if (
+      data.PAYMENT_PROVIDER !== 'disabled' &&
+      !data.PAYMENT_WEBHOOK_SECRET
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_WEBHOOK_SECRET'],
+        message:
+          'PAYMENT_WEBHOOK_SECRET is required in production when payments are enabled',
       });
     }
   }

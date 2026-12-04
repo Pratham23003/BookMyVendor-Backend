@@ -1,226 +1,598 @@
+import { prisma } from '../../config/database.js';
 import {
   AccountStatus,
+  AppealStatus,
   BookingStatus,
+  DisputeStatus,
+  EnquiryStatus,
+  PaymentTransactionStatus,
+  QuotationStatus,
+  RefundStatus,
+  ReportStatus,
+  ReviewStatus,
+  SettlementStatus,
   VendorEarningStatus,
   VendorOperationalStatus,
   VendorVerificationStatus,
   VerificationApplicationStatus,
 } from '../../generated/prisma/enums.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { enforcementService } from '../enforcement/enforcement.service.js';
-import { vendorsService } from '../vendors/vendors.service.js';
-import { verificationService } from '../verification/verification.service.js';
-import { dashboardsRepository } from './dashboards.repository.js';
+import type { DashboardQuery } from './dashboards.validator.js';
 
-export function computeVendorProfileCompleteness(input: {
-  businessName: string;
-  description: string;
-  logoUrl: string | null;
-  coverImageUrl: string | null;
-  websiteUrl: string | null;
-  phoneVerified: boolean;
-  activeServicesCount: number;
-  portfolioCount: number;
-}): number {
-  let score = 25; // Base onboarding fields completed
-  if (input.logoUrl) score += 15;
-  if (input.coverImageUrl) score += 10;
-  if (input.websiteUrl) score += 5;
-  if (input.phoneVerified) score += 15;
-  if (input.activeServicesCount > 0) score += 15;
-  if (input.portfolioCount > 0) score += 15;
-  return Math.min(100, score);
-}
-
-export function summarizeVendorEarnings(
-  rows: Array<{
-    status: VendorEarningStatus;
-    _sum: {
-      grossAmountMinor: number | null;
-      commissionAmountMinor: number | null;
-      netAmountMinor: number | null;
-    };
-  }>
-) {
-  const summary = {
-    grossAmountMinor: 0,
-    commissionAmountMinor: 0,
-    netAmountMinor: 0,
-    pendingMinor: 0,
-    availableMinor: 0,
-    processingMinor: 0,
-    settledMinor: 0,
-    reversedMinor: 0,
-  };
-
-  for (const row of rows) {
-    const gross = row._sum.grossAmountMinor ?? 0;
-    const commission = row._sum.commissionAmountMinor ?? 0;
-    const net = row._sum.netAmountMinor ?? 0;
-
-    if (row.status !== VendorEarningStatus.REVERSED) {
-      summary.grossAmountMinor += gross;
-      summary.commissionAmountMinor += commission;
-      summary.netAmountMinor += net;
-    }
-
-    if (row.status === VendorEarningStatus.PENDING) summary.pendingMinor += net;
-    else if (row.status === VendorEarningStatus.AVAILABLE) summary.availableMinor += net;
-    else if (row.status === VendorEarningStatus.PROCESSING) summary.processingMinor += net;
-    else if (row.status === VendorEarningStatus.SETTLED) summary.settledMinor += net;
-    else if (row.status === VendorEarningStatus.REVERSED) summary.reversedMinor += net;
+function countsFromGrouped<T extends string>(
+  rows: Array<{ status: T; _count: { _all: number } }>,
+  allKeys: readonly T[]
+): Record<T, number> & { total: number } {
+  const counts = {} as Record<T, number>;
+  let total = 0;
+  for (const key of allKeys) {
+    counts[key] = 0;
   }
-
-  return summary;
+  for (const row of rows) {
+    counts[row.status] = row._count._all;
+    total += row._count._all;
+  }
+  return { ...counts, total };
 }
 
 export const dashboardsService = {
-  async getConsumerDashboard(userId: string) {
-    return dashboardsRepository.getConsumerDashboardData(userId);
-  },
+  async getConsumerDashboard(userId: string, query: DashboardQuery) {
+    const now = new Date();
+    const periodStart = new Date(
+      now.getTime() - query.periodDays * 24 * 60 * 60 * 1000
+    );
 
-  async getVendorDashboard(ownerId: string) {
-    const vendor = await vendorsService.getMyVendorProfile(ownerId);
-    if (!vendor) {
-      throw ApiError.notFound('Vendor profile not found');
-    }
-
-    const [vendorData, restrictions] = await Promise.all([
-      dashboardsRepository.getVendorDashboardData(vendor.id),
-      enforcementService.getActiveRestrictions(vendor.id),
+    const [
+      enquiryGroups,
+      quotationGroups,
+      activeSentQuotationsCount,
+      bookingGroups,
+      bookingTotals,
+      upcomingConfirmedCount,
+      recentBookings,
+      savedVendorsCount,
+      reviewsSubmittedCount,
+      openDisputesCount,
+      unreadNotificationsCount,
+      periodBookingsCount,
+    ] = await Promise.all([
+      prisma.enquiry.groupBy({
+        by: ['status'],
+        where: { consumerId: userId },
+        _count: { _all: true },
+      }),
+      prisma.quotation.groupBy({
+        by: ['status'],
+        where: { consumerId: userId },
+        _count: { _all: true },
+      }),
+      prisma.quotation.count({
+        where: {
+          consumerId: userId,
+          status: QuotationStatus.SENT,
+          expiresAt: { gt: now },
+        },
+      }),
+      prisma.booking.groupBy({
+        by: ['status'],
+        where: { consumerId: userId },
+        _count: { _all: true },
+      }),
+      prisma.booking.aggregate({
+        where: { consumerId: userId },
+        _sum: {
+          paidAmountMinor: true,
+          refundedAmountMinor: true,
+        },
+      }),
+      prisma.booking.count({
+        where: {
+          consumerId: userId,
+          status: {
+            in: [BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS],
+          },
+          serviceStartAt: { gte: now },
+        },
+      }),
+      prisma.booking.findMany({
+        where: { consumerId: userId },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+        select: {
+          id: true,
+          bookingReference: true,
+          status: true,
+          paymentStatus: true,
+          totalAmountMinor: true,
+          paidAmountMinor: true,
+          currency: true,
+          serviceStartAt: true,
+          vendor: {
+            select: {
+              id: true,
+              businessName: true,
+              slug: true,
+            },
+          },
+        },
+      }),
+      prisma.savedVendor.count({ where: { userId } }),
+      prisma.review.count({ where: { consumerId: userId } }),
+      prisma.dispute.count({
+        where: {
+          OR: [{ openedById: userId }, { respondentId: userId }],
+          status: {
+            in: [
+              DisputeStatus.OPEN,
+              DisputeStatus.UNDER_REVIEW,
+              DisputeStatus.AWAITING_EVIDENCE,
+            ],
+          },
+        },
+      }),
+      prisma.notification.count({
+        where: { userId, isRead: false },
+      }),
+      prisma.booking.count({
+        where: { consumerId: userId, createdAt: { gte: periodStart } },
+      }),
     ]);
 
-    const completenessPercent = computeVendorProfileCompleteness({
-      businessName: vendor.businessName,
-      description: vendor.description,
-      logoUrl: vendor.logoUrl,
-      coverImageUrl: vendor.coverImageUrl,
-      websiteUrl: vendor.websiteUrl,
-      phoneVerified: vendor.phoneVerified,
-      activeServicesCount: vendorData.counts.activeServicesCount,
-      portfolioCount: vendorData.counts.portfolioCount,
+    const enquiries = countsFromGrouped(
+      enquiryGroups,
+      Object.values(EnquiryStatus)
+    );
+    const quotations = countsFromGrouped(
+      quotationGroups,
+      Object.values(QuotationStatus)
+    );
+    const bookings = countsFromGrouped(
+      bookingGroups,
+      Object.values(BookingStatus)
+    );
+
+    const totalPaidMinor = bookingTotals._sum.paidAmountMinor ?? 0;
+    const totalRefundedMinor = bookingTotals._sum.refundedAmountMinor ?? 0;
+
+    return {
+      periodDays: query.periodDays,
+      enquiries,
+      quotations: {
+        ...quotations,
+        activeAwaitingResponseCount: activeSentQuotationsCount,
+      },
+      bookings: {
+        ...bookings,
+        awaitingPaymentCount: bookings.AWAITING_PAYMENT,
+        upcomingConfirmedCount,
+        periodBookingsCount,
+      },
+      payments: {
+        totalPaidMinor,
+        totalRefundedMinor,
+        netSpentMinor: Math.max(0, totalPaidMinor - totalRefundedMinor),
+      },
+      savedVendorsCount,
+      reviewsSubmittedCount,
+      openDisputesCount,
+      unreadNotificationsCount,
+      recentBookings,
+    };
+  },
+
+  async getVendorDashboard(vendorOwnerId: string, query: DashboardQuery) {
+    const vendor = await prisma.vendor.findUnique({
+      where: { ownerId: vendorOwnerId },
+      select: {
+        id: true,
+        businessName: true,
+        slug: true,
+        verificationStatus: true,
+        isPublished: true,
+        operationalStatus: true,
+        averageRating: true,
+        reviewCount: true,
+        reputationScore: true,
+        reputationTier: true,
+      },
     });
 
+    if (!vendor) {
+      throw ApiError.notFound('Vendor profile not found for this user');
+    }
+
+    const now = new Date();
+    const periodStart = new Date(
+      now.getTime() - query.periodDays * 24 * 60 * 60 * 1000
+    );
+
+    const [
+      activeServicesCount,
+      portfoliosCount,
+      enquiryGroups,
+      quotationGroups,
+      bookingGroups,
+      periodCompletedBookingsCount,
+      upcomingBookings,
+      earningGroups,
+      periodEarningAgg,
+      settlementGroups,
+      openDisputesCount,
+      pendingAppealsCount,
+      activePenaltiesCount,
+      unreadNotificationsCount,
+    ] = await Promise.all([
+      prisma.service.count({
+        where: { vendorId: vendor.id, isActive: true },
+      }),
+      prisma.portfolio.count({ where: { vendorId: vendor.id } }),
+      prisma.enquiry.groupBy({
+        by: ['status'],
+        where: { vendorId: vendor.id },
+        _count: { _all: true },
+      }),
+      prisma.quotation.groupBy({
+        by: ['status'],
+        where: { vendorId: vendor.id },
+        _count: { _all: true },
+      }),
+      prisma.booking.groupBy({
+        by: ['status'],
+        where: { vendorId: vendor.id },
+        _count: { _all: true },
+      }),
+      prisma.booking.count({
+        where: {
+          vendorId: vendor.id,
+          status: BookingStatus.COMPLETED,
+          completedAt: { gte: periodStart },
+        },
+      }),
+      prisma.booking.findMany({
+        where: {
+          vendorId: vendor.id,
+          status: {
+            in: [
+              BookingStatus.PENDING_APPROVAL,
+              BookingStatus.AWAITING_PAYMENT,
+              BookingStatus.CONFIRMED,
+              BookingStatus.IN_PROGRESS,
+            ],
+          },
+        },
+        orderBy: { serviceStartAt: 'asc' },
+        take: 5,
+        select: {
+          id: true,
+          bookingReference: true,
+          status: true,
+          paymentStatus: true,
+          totalAmountMinor: true,
+          currency: true,
+          serviceStartAt: true,
+          consumer: {
+            select: { id: true, name: true },
+          },
+        },
+      }),
+      prisma.vendorEarning.groupBy({
+        by: ['status'],
+        where: { vendorId: vendor.id },
+        _sum: {
+          grossAmountMinor: true,
+          commissionAmountMinor: true,
+          netAmountMinor: true,
+        },
+      }),
+      prisma.vendorEarning.aggregate({
+        where: {
+          vendorId: vendor.id,
+          status: { not: VendorEarningStatus.REVERSED },
+          earnedAt: { gte: periodStart },
+        },
+        _sum: { netAmountMinor: true },
+      }),
+      prisma.settlement.groupBy({
+        by: ['status'],
+        where: { vendorId: vendor.id },
+        _count: { _all: true },
+      }),
+      prisma.dispute.count({
+        where: {
+          booking: { vendorId: vendor.id },
+          status: {
+            in: [
+              DisputeStatus.OPEN,
+              DisputeStatus.UNDER_REVIEW,
+              DisputeStatus.AWAITING_EVIDENCE,
+            ],
+          },
+        },
+      }),
+      prisma.enforcementAppeal.count({
+        where: {
+          vendorId: vendor.id,
+          status: { in: [AppealStatus.PENDING, AppealStatus.UNDER_REVIEW] },
+        },
+      }),
+      prisma.vendorPenalty.count({
+        where: {
+          vendorId: vendor.id,
+          revokedAt: null,
+          startsAt: { lte: now },
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        },
+      }),
+      prisma.notification.count({
+        where: { userId: vendorOwnerId, isRead: false },
+      }),
+    ]);
+
+    const enquiries = countsFromGrouped(
+      enquiryGroups,
+      Object.values(EnquiryStatus)
+    );
+    const quotations = countsFromGrouped(
+      quotationGroups,
+      Object.values(QuotationStatus)
+    );
+    const bookings = countsFromGrouped(
+      bookingGroups,
+      Object.values(BookingStatus)
+    );
+    const settlements = countsFromGrouped(
+      settlementGroups,
+      Object.values(SettlementStatus)
+    );
+
+    let availableNetMinor = 0;
+    let processingNetMinor = 0;
+    let settledNetMinor = 0;
+    let totalGrossMinor = 0;
+    let totalCommissionMinor = 0;
+
+    for (const row of earningGroups) {
+      const gross = row._sum.grossAmountMinor ?? 0;
+      const commission = row._sum.commissionAmountMinor ?? 0;
+      const net = row._sum.netAmountMinor ?? 0;
+      if (row.status === VendorEarningStatus.AVAILABLE) {
+        availableNetMinor += net;
+      } else if (row.status === VendorEarningStatus.PROCESSING) {
+        processingNetMinor += net;
+      } else if (row.status === VendorEarningStatus.SETTLED) {
+        settledNetMinor += net;
+      }
+      if (row.status !== VendorEarningStatus.REVERSED) {
+        totalGrossMinor += gross;
+        totalCommissionMinor += commission;
+      }
+    }
+
     return {
+      periodDays: query.periodDays,
       profile: {
-        id: vendor.id,
-        businessName: vendor.businessName,
-        slug: vendor.slug,
-        verificationStatus: vendor.verificationStatus,
-        operationalStatus: vendor.operationalStatus,
-        isPublished: vendor.isPublished,
-        phoneVerified: vendor.phoneVerified,
-        completenessPercent,
+        ...vendor,
+        activeServicesCount,
+        portfoliosCount,
       },
-      restrictions: {
-        hasActiveUnpublication: restrictions.hasActiveUnpublication,
-        hasActiveSuspension: restrictions.hasActiveSuspension,
-        hasActivePermanentBan: restrictions.hasActivePermanentBan,
-        hasActiveBookingRestriction: restrictions.hasActiveBookingRestriction,
-        totalRankingPenalty: restrictions.totalRankingPenalty,
+      enquiries: {
+        ...enquiries,
+        openActionRequiredCount: enquiries.OPEN,
       },
-      counts: vendorData.counts,
-      earningsSummary: summarizeVendorEarnings(vendorData.earningsByStatus),
-      reviewStats: {
-        averageRating: vendor.averageRating,
-        reviewCount: vendor.reviewCount,
-        reputationScore: vendor.reputationScore,
-        reputationTier: vendor.reputationTier,
+      quotations,
+      bookings: {
+        ...bookings,
+        pendingApprovalCount: bookings.PENDING_APPROVAL,
+        periodCompletedBookingsCount,
       },
-      upcomingBookings: vendorData.upcomingBookingsList,
+      earnings: {
+        availableNetMinor,
+        processingNetMinor,
+        settledNetMinor,
+        totalGrossMinor,
+        totalCommissionMinor,
+        periodNetEarnedMinor: periodEarningAgg._sum.netAmountMinor ?? 0,
+      },
+      settlements,
+      trustAndSafety: {
+        openDisputesCount,
+        pendingAppealsCount,
+        activePenaltiesCount,
+      },
+      unreadNotificationsCount,
+      upcomingBookings,
     };
   },
 
-  async getAdminDashboard() {
-    const [raw, verificationStorageUsage] = await Promise.all([
-      dashboardsRepository.getAdminDashboardData(),
-      verificationService.getStorageUsageStats(),
+  async getAdminDashboard(query: DashboardQuery) {
+    const now = new Date();
+    const periodStart = new Date(
+      now.getTime() - query.periodDays * 24 * 60 * 60 * 1000
+    );
+
+    const [
+      userGroups,
+      periodNewUsers,
+      totalVendors,
+      verifiedVendors,
+      publishedVendors,
+      suspendedVendors,
+      bannedVendors,
+      pendingVerificationsCount,
+      totalEnquiries,
+      totalQuotations,
+      bookingGroups,
+      periodBookingsCount,
+      periodCompletedBookingsCount,
+      paymentAgg,
+      refundAgg,
+      earningGroups,
+      settledPayoutAgg,
+      openReconciliationCount,
+      platformSettings,
+      openReportsCount,
+      activeDisputesCount,
+      pendingAppealsCount,
+      hiddenOrRemovedReviewsCount,
+    ] = await Promise.all([
+      prisma.user.groupBy({
+        by: ['status'],
+        _count: { _all: true },
+      }),
+      prisma.user.count({ where: { createdAt: { gte: periodStart } } }),
+      prisma.vendor.count(),
+      prisma.vendor.count({
+        where: { verificationStatus: VendorVerificationStatus.VERIFIED },
+      }),
+      prisma.vendor.count({ where: { isPublished: true } }),
+      prisma.vendor.count({
+        where: { operationalStatus: VendorOperationalStatus.SUSPENDED },
+      }),
+      prisma.vendor.count({
+        where: { operationalStatus: VendorOperationalStatus.BANNED },
+      }),
+      prisma.vendorVerification.count({
+        where: {
+          status: VerificationApplicationStatus.PENDING_REVIEW,
+        },
+      }),
+      prisma.enquiry.count(),
+      prisma.quotation.count(),
+      prisma.booking.groupBy({
+        by: ['status'],
+        _count: { _all: true },
+      }),
+      prisma.booking.count({ where: { createdAt: { gte: periodStart } } }),
+      prisma.booking.count({
+        where: {
+          status: BookingStatus.COMPLETED,
+          completedAt: { gte: periodStart },
+        },
+      }),
+      prisma.payment.aggregate({
+        where: {
+          status: {
+            in: [
+              PaymentTransactionStatus.SUCCEEDED,
+              PaymentTransactionStatus.PARTIALLY_REFUNDED,
+              PaymentTransactionStatus.REFUNDED,
+            ],
+          },
+        },
+        _sum: { amountMinor: true },
+      }),
+      prisma.refund.aggregate({
+        where: { status: RefundStatus.SUCCEEDED },
+        _sum: { amountMinor: true },
+      }),
+      prisma.vendorEarning.groupBy({
+        by: ['status'],
+        _sum: {
+          commissionAmountMinor: true,
+          netAmountMinor: true,
+        },
+      }),
+      prisma.settlement.aggregate({
+        where: { status: SettlementStatus.COMPLETED },
+        _sum: { netPayoutMinor: true },
+      }),
+      prisma.paymentReconciliationRecord.count({
+        where: { status: { in: ['OPEN', 'REFUND_REQUIRED'] } },
+      }),
+      prisma.platformSettings.findUnique({ where: { id: 'default' } }),
+      prisma.contentReport.count({
+        where: {
+          status: { in: [ReportStatus.OPEN, ReportStatus.UNDER_REVIEW] },
+        },
+      }),
+      prisma.dispute.count({
+        where: {
+          status: {
+            in: [
+              DisputeStatus.OPEN,
+              DisputeStatus.UNDER_REVIEW,
+              DisputeStatus.AWAITING_EVIDENCE,
+            ],
+          },
+        },
+      }),
+      prisma.enforcementAppeal.count({
+        where: {
+          status: { in: [AppealStatus.PENDING, AppealStatus.UNDER_REVIEW] },
+        },
+      }),
+      prisma.review.count({
+        where: {
+          status: { in: [ReviewStatus.HIDDEN, ReviewStatus.REMOVED] },
+        },
+      }),
     ]);
 
-    const users = { total: 0, active: 0, suspended: 0, banned: 0 };
-    for (const row of raw.usersByStatus) {
-      users.total += row._count.id;
-      if (row.status === AccountStatus.ACTIVE) users.active += row._count.id;
-      else if (row.status === AccountStatus.SUSPENDED) users.suspended += row._count.id;
-      else if (row.status === AccountStatus.BANNED) users.banned += row._count.id;
-    }
+    const usersByStatus = countsFromGrouped(
+      userGroups,
+      Object.values(AccountStatus)
+    );
+    const bookingsByStatus = countsFromGrouped(
+      bookingGroups,
+      Object.values(BookingStatus)
+    );
 
-    const vendors = {
-      total: 0,
-      verified: 0,
-      published: raw.publishedVendors,
-      suspended: 0,
-      banned: 0,
-    };
-    for (const row of raw.vendorsByStatus) {
-      vendors.total += row._count.id;
-      if (row.verificationStatus === VendorVerificationStatus.VERIFIED) {
-        vendors.verified += row._count.id;
-      }
-      if (row.operationalStatus === VendorOperationalStatus.SUSPENDED) {
-        vendors.suspended += row._count.id;
-      }
-      if (row.operationalStatus === VendorOperationalStatus.BANNED) {
-        vendors.banned += row._count.id;
-      }
-    }
+    const gmvPaidMinor = paymentAgg._sum.amountMinor ?? 0;
+    const refundedTotalMinor = refundAgg._sum.amountMinor ?? 0;
 
-    const verifications = {
-      draft: 0,
-      pendingReview: 0,
-      approved: 0,
-      rejected: 0,
-    };
-    for (const row of raw.verificationsByStatus) {
-      if (row.status === VerificationApplicationStatus.DRAFT) {
-        verifications.draft += row._count.id;
-      } else if (row.status === VerificationApplicationStatus.PENDING_REVIEW) {
-        verifications.pendingReview += row._count.id;
-      } else if (row.status === VerificationApplicationStatus.APPROVED) {
-        verifications.approved += row._count.id;
-      } else if (row.status === VerificationApplicationStatus.REJECTED) {
-        verifications.rejected += row._count.id;
-      }
-    }
+    let platformCommissionEarnedMinor = 0;
+    let vendorNetEarnedMinor = 0;
+    let availableToSettleMinor = 0;
 
-    const bookings = {
-      total: 0,
-      pendingApproval: 0,
-      awaitingPayment: 0,
-      confirmed: 0,
-      completed: 0,
-      cancelled: 0,
-      expired: 0,
-    };
-    for (const row of raw.bookingsByStatus) {
-      bookings.total += row._count.id;
-      if (row.status === BookingStatus.PENDING_APPROVAL) bookings.pendingApproval += row._count.id;
-      else if (row.status === BookingStatus.AWAITING_PAYMENT) bookings.awaitingPayment += row._count.id;
-      else if (row.status === BookingStatus.CONFIRMED || row.status === BookingStatus.IN_PROGRESS) {
-        bookings.confirmed += row._count.id;
-      } else if (row.status === BookingStatus.COMPLETED) bookings.completed += row._count.id;
-      else if (row.status === BookingStatus.CANCELLED) bookings.cancelled += row._count.id;
-      else if (row.status === BookingStatus.EXPIRED) bookings.expired += row._count.id;
+    for (const row of earningGroups) {
+      if (row.status !== VendorEarningStatus.REVERSED) {
+        platformCommissionEarnedMinor += row._sum.commissionAmountMinor ?? 0;
+        vendorNetEarnedMinor += row._sum.netAmountMinor ?? 0;
+      }
+      if (row.status === VendorEarningStatus.AVAILABLE) {
+        availableToSettleMinor += row._sum.netAmountMinor ?? 0;
+      }
     }
 
     return {
-      users,
-      vendors,
-      verifications,
-      bookings,
-      payments: {
-        succeededCount: raw.paymentsSucceededAgg._count.id,
-        totalCollectedMinor: raw.paymentsSucceededAgg._sum.amountMinor ?? 0,
-        refundedCount: raw.refundsSucceededAgg._count.id,
-        totalRefundedMinor: raw.refundsSucceededAgg._sum.amountMinor ?? 0,
+      periodDays: query.periodDays,
+      users: {
+        ...usersByStatus,
+        periodNewUsers,
       },
-      trustAndSafety: {
-        pendingDisputes: raw.pendingDisputes,
-        pendingReports: raw.pendingReports,
-        pendingAppeals: raw.pendingAppeals,
+      vendors: {
+        totalVendors,
+        verifiedVendors,
+        publishedVendors,
+        suspendedVendors,
+        bannedVendors,
+        pendingVerificationsCount,
       },
-      recentAdminActivity: raw.recentAdminActivity,
-      verificationStorageUsage,
+      marketplaceFunnel: {
+        totalEnquiries,
+        totalQuotations,
+        bookings: bookingsByStatus,
+        periodBookingsCount,
+        periodCompletedBookingsCount,
+      },
+      financials: {
+        gmvPaidMinor,
+        refundedTotalMinor,
+        netCollectedMinor: Math.max(0, gmvPaidMinor - refundedTotalMinor),
+        platformCommissionEarnedMinor,
+        vendorNetEarnedMinor,
+        availableToSettleMinor,
+        settledPayoutsMinor: settledPayoutAgg._sum.netPayoutMinor ?? 0,
+        openReconciliationCount,
+        commissionRateBps: platformSettings?.commissionRateBps ?? 1000,
+      },
+      moderationAndSupportQueues: {
+        pendingVerificationsCount,
+        openReportsCount,
+        activeDisputesCount,
+        pendingAppealsCount,
+        hiddenOrRemovedReviewsCount,
+      },
     };
   },
 };

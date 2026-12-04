@@ -23,6 +23,7 @@ declare global {
     interface Request {
       auth?: AuthenticatedContext;
       rawBody?: string;
+      requestId?: string;
     }
   }
 }

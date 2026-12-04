@@ -7,6 +7,10 @@ import {
   adminCategoriesRouter,
   categoriesRouter,
 } from '../modules/categories/categories.routes.js';
+import {
+  adminDashboardRouter,
+  dashboardsRouter,
+} from '../modules/dashboards/dashboards.routes.js';
 import { discoveryRouter } from '../modules/discovery/discovery.routes.js';
 import { enquiriesRouter } from '../modules/enquiries/enquiries.routes.js';
 import { adminVendorsRouter } from '../modules/enforcement/enforcement.routes.js';
@@ -80,6 +84,7 @@ apiV1Router.use('/reports', reportsRouter);
 apiV1Router.use('/disputes', disputesRouter);
 apiV1Router.use('/notifications', notificationsRouter);
 apiV1Router.use('/dashboards', dashboardsRouter);
+apiV1Router.use('/admin/dashboard', adminDashboardRouter);
 apiV1Router.use('/admin/notifications', adminNotificationsRouter);
 apiV1Router.use('/admin/reviews', adminReviewsRouter);
 apiV1Router.use('/admin/reports', adminReportsRouter);

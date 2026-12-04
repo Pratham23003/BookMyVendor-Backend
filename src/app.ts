@@ -4,16 +4,29 @@ import express from 'express';
 import helmet from 'helmet';
 import swaggerUi from 'swagger-ui-express';
 import { auth } from './config/auth.js';
-import { corsOrigins } from './config/env.js';
+import { corsOrigins, env } from './config/env.js';
 import { swaggerSpec } from './config/swagger.js';
 import { errorMiddleware } from './middlewares/error.middleware.js';
 import { notFoundMiddleware } from './middlewares/not-found.middleware.js';
+import {
+  apiRateLimiter,
+  authRateLimiter,
+} from './middlewares/rate-limit.middleware.js';
+import { requestIdMiddleware } from './middlewares/request-id.middleware.js';
 import { requestLoggerMiddleware } from './middlewares/request-logger.middleware.js';
 import { apiV1Router } from './routes/index.js';
 
 const app = express();
 
-app.use(helmet());
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
+app.disable('x-powered-by');
+
+app.use(requestIdMiddleware);
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 app.use(
   cors({
     origin: corsOrigins,
@@ -24,7 +37,7 @@ app.use(
 app.use(requestLoggerMiddleware);
 
 // Better Auth must be mounted BEFORE express.json() in Express 5
-app.all('/api/auth/*splat', toNodeHandler(auth));
+app.all('/api/auth/*splat', authRateLimiter, toNodeHandler(auth));
 
 app.use(
   express.json({
@@ -36,12 +49,14 @@ app.use(
 );
 app.use(express.urlencoded({ extended: true }));
 
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-app.get('/api-docs.json', (_req, res) => {
-  res.json(swaggerSpec);
-});
+if (env.NODE_ENV !== 'production' || env.ENABLE_API_DOCS) {
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+  app.get('/api-docs.json', (_req, res) => {
+    res.json(swaggerSpec);
+  });
+}
 
-app.use('/api/v1', apiV1Router);
+app.use('/api/v1', apiRateLimiter, apiV1Router);
 
 app.use(notFoundMiddleware);
 app.use(errorMiddleware);

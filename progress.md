@@ -198,6 +198,15 @@ All checks below were executed after the final code edits:
    - Implemented `src/modules/notifications/` (`GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `POST /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all`, `GET/PUT /api/v1/notifications/preferences`, `POST /api/v1/admin/notifications/broadcast`) with per-category channel opt-out enforcement and `AuditLog`.
    - Wired non-fatal notification dispatchers across `enquiriesService`, `bookingsService`, `settlementsService`, `reviewsService`, and `disputesService`.
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (53/53 passing across Phases 4–8.4 including live Socket.IO notification push tests).
-18. **Remaining Marketplace Phases (Pending — Next: Phase 8.5):**
-   - Phase 8.5: Dashboard APIs (Consumer, Vendor, Admin).
-   - Final phase: Security Hardening, E2E & Production Readiness (`Phase 9`).
+18. **Phase 8.5 — Dashboard APIs (Consumer, Vendor, Admin) (Completed & Verified):**
+   - Branch: `feat/phase-8.5-dashboards` (branched from `feat/phase-8.4-notifications`; read/aggregation layer requiring no schema migration).
+   - Implemented `src/modules/dashboards/` exposing `GET /api/v1/dashboards/consumer`, `GET /api/v1/dashboards/vendor`, and `GET /api/v1/admin/dashboard` with configurable `periodDays` (1–365), strict RBAC enforcement (`requireAuth`, `Role.VENDOR`, `Role.ADMIN`), parallelized Prisma aggregations covering funnel metrics, booking statuses, spend/earnings/commission GMV financials, reputation/ratings, saved vendors, unread notifications, and Trust & Safety moderation queues.
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (55/55 passing across Phases 4–8.5).
+19. **Phase 9 — Security Hardening, E2E & Production Readiness (Completed & Verified):**
+   - Branch: `feat/phase-9-hardening-e2e` (branched from `feat/phase-8.5-dashboards`).
+   - Added `src/middlewares/request-id.middleware.ts` (`X-Request-Id` validation/generation + `req.requestId`), `src/middlewares/rate-limit.middleware.ts` (`authRateLimiter` + `apiRateLimiter` using `express-rate-limit`), and updated `src/middlewares/request-logger.middleware.ts` + `src/middlewares/error.middleware.ts` (`mapErrorToHttp` sanitizing Prisma `P2002`/`P2025` and hiding internal `500` details in production).
+   - Hardened `src/config/env.ts` & `.env.example` (`ENABLE_API_DOCS` production gate, `TRUST_PROXY_HOPS`, required `PAYMENT_WEBHOOK_SECRET` in production when enabled), `src/app.ts` (`trust proxy`, explicit `x-powered-by` disabled, Helmet `cross-origin` policy, gated Swagger), and `src/server.ts` (`unhandledRejection` / `uncaughtException` safe handlers).
+   - Added `tests/security.unit.test.ts` (3 security unit tests) and `tests/phase9.e2e.test.ts` (full end-to-end marketplace journey from vendor onboard -> discovery -> enquiry -> Socket.IO messaging -> quotation -> booking -> advance/balance webhooks -> delivery/completion -> review -> payout settlement webhook -> dashboards).
+   - **Verified after final edits:** `prisma validate` (valid), `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (**59/59 passing across 28 suites** covering Phases 4–9).
+20. **All Phases 1–9 Completed:**
+   - All planned backend phases are implemented, tested, and PR'd (`PR #1` through `PR #14`). Ready for production deployment once owner selects external production gateway/SMS/scanner credentials.

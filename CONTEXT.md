@@ -345,3 +345,41 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/notifications.unit.test.ts`:** 2 unit tests (default preferences/merging, preference & broadcast validation).
 - **`tests/phase8_4.integration.test.ts`:** 1 live integration test against Neon DB, Express & Socket.IO (real-time `notification:new` delivery on enquiry creation, unread count & inbox listing, IDOR `403`, single & bulk read, opt-out preference honoring on admin broadcast, Swagger spec).
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**53 / 53 Passed** across 24 suites).
+
+---
+
+## Phase 8.5 — Dashboard APIs (Consumer, Vendor, Admin)
+- **Branch:** `feat/phase-8.5-dashboards` (branched from `feat/phase-8.4-notifications`)
+
+### 1. Database & Migration
+- Read/aggregation layer over Phases 1–8.4 models; no database schema migration required.
+
+### 2. New & Updated Source Files
+- **`src/modules/dashboards/`:**
+  - `dashboards.validator.ts`: `dashboardQuerySchema` (`periodDays`: 1..365, default 30).
+  - `dashboards.service.ts`, `dashboards.controller.ts`, `dashboards.routes.ts`: Implemented and documented:
+    - `GET /api/v1/dashboards/consumer`: Enquiries/quotations/bookings breakdowns, active awaiting quotations, payment spend/refund totals, saved vendors, reviews, open disputes, unread notifications, and recent bookings.
+    - `GET /api/v1/dashboards/vendor`: Vendor profile/reputation summary, enquiry/quotation/booking pipeline, net/commission/available/settled earnings, settlement counts, Trust & Safety alerts, unread notifications, and upcoming bookings.
+    - `GET /api/v1/admin/dashboard`: Platform user/vendor counts, funnel metrics, GMV/refund/commission/settlement financials, open reconciliation count, and verification/report/dispute/appeal/moderation queues.
+- **`src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Wired routes, Swagger `Dashboards` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/dashboards.unit.test.ts`:** 1 unit test (periodDays default, string coercion, and range rejection).
+- **`tests/phase8_5.integration.test.ts`:** 1 live integration test against Neon DB & Express app (401/403 RBAC checks, end-to-end consumer spend/bookings/saved/review metrics, vendor earnings/commission/unread metrics, admin GMV/funnel metrics, Swagger spec).
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**55 / 55 Passed** across 26 suites).
+
+---
+
+## Phase 9 — Security Hardening, E2E & Production Readiness
+- **Branch:** `feat/phase-9-hardening-e2e` (branched from `feat/phase-8.5-dashboards`)
+
+### 1. Security Hardening & Production Config
+- **`src/middlewares/request-id.middleware.ts` & `src/types/express.d.ts`:** Validates safe `X-Request-Id` headers or issues UUID v4 correlation IDs on every request/response and propagates `requestId` into `request-logger.middleware.ts` and `error.middleware.ts`.
+- **`src/middlewares/rate-limit.middleware.ts`:** `createSecurityRateLimiter` factory + `apiRateLimiter` and `authRateLimiter` enforcing `429` JSON `ErrorEnvelope` responses with standard `RateLimit` headers.
+- **`src/middlewares/error.middleware.ts`:** Exported `mapErrorToHttp` mapping Prisma `P2002`/`P2025` cleanly and suppressing internal stack/message details on `500` errors in production.
+- **`src/config/env.ts`, `.env.example`, `src/app.ts`, `src/server.ts`:** Added `ENABLE_API_DOCS` (production Swagger gate), `TRUST_PROXY_HOPS`, required `PAYMENT_WEBHOOK_SECRET` check in production when enabled, disabled `x-powered-by`, configured Helmet `crossOriginResourcePolicy`, and added `unhandledRejection` / `uncaughtException` crash handling.
+
+### 2. Automated Tests & Verification
+- **`tests/security.unit.test.ts`:** 3 unit tests (`X-Request-Id` sanitization, Prisma/production error sanitization, HTTP `429` rate limiter enforcement).
+- **`tests/phase9.e2e.test.ts`:** Full live marketplace E2E suite against Neon DB, Express & Socket.IO (security headers, malformed JSON `400`, onboard -> service -> discovery -> enquiry -> Socket.IO chat -> quotation -> booking -> advance & balance webhooks -> completion -> review -> settlement + `payout.succeeded` webhook -> vendor dashboard verification).
+- **Results:** `npx.cmd prisma validate` (Pass), `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**59 / 59 Passed** across 28 suites).

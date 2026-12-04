@@ -1,15 +1,16 @@
 import { Router } from 'express';
 import { Role } from '../../generated/prisma/enums.js';
 import { requireAuth, requireRoles } from '../../middlewares/auth.middleware.js';
+import { validateRequest } from '../../middlewares/validate.middleware.js';
 import {
   getAdminDashboard,
   getConsumerDashboard,
   getVendorDashboard,
 } from './dashboards.controller.js';
+import { dashboardQuerySchema } from './dashboards.validator.js';
 
 const dashboardsRouter = Router();
-
-dashboardsRouter.use(requireAuth);
+const adminDashboardRouter = Router();
 
 /**
  * @openapi
@@ -17,16 +18,19 @@ dashboardsRouter.use(requireAuth);
  *   get:
  *     tags:
  *       - Dashboards
- *     summary: Get consumer dashboard aggregation
+ *     summary: Get authenticated consumer dashboard summary (enquiries, bookings, spend, alerts)
+ *     parameters:
+ *       - in: query
+ *         name: periodDays
+ *         schema: { type: integer, minimum: 1, maximum: 365, default: 30 }
  *     responses:
  *       200:
- *         description: Consumer dashboard retrieved successfully
- *       401:
- *         description: Authentication required
+ *         description: Consumer dashboard retrieved
  */
 dashboardsRouter.get(
   '/consumer',
-  requireRoles(Role.CONSUMER),
+  requireAuth,
+  validateRequest({ query: dashboardQuerySchema }),
   getConsumerDashboard
 );
 
@@ -36,36 +40,44 @@ dashboardsRouter.get(
  *   get:
  *     tags:
  *       - Dashboards
- *     summary: Get vendor dashboard aggregation
+ *     summary: Get authenticated vendor dashboard summary (reputation, pipeline, bookings, earnings, alerts)
+ *     parameters:
+ *       - in: query
+ *         name: periodDays
+ *         schema: { type: integer, minimum: 1, maximum: 365, default: 30 }
  *     responses:
  *       200:
- *         description: Vendor dashboard retrieved successfully
- *       403:
- *         description: VENDOR role required
+ *         description: Vendor dashboard retrieved
  */
 dashboardsRouter.get(
   '/vendor',
+  requireAuth,
   requireRoles(Role.VENDOR),
+  validateRequest({ query: dashboardQuerySchema }),
   getVendorDashboard
 );
 
 /**
  * @openapi
- * /dashboards/admin:
+ * /admin/dashboard:
  *   get:
  *     tags:
  *       - Dashboards
- *     summary: Get admin platform overview dashboard
+ *     summary: Get platform-wide Admin operations, GMV/commission financials, and moderation queue metrics
+ *     parameters:
+ *       - in: query
+ *         name: periodDays
+ *         schema: { type: integer, minimum: 1, maximum: 365, default: 30 }
  *     responses:
  *       200:
- *         description: Admin dashboard retrieved successfully
- *       403:
- *         description: ADMIN role required
+ *         description: Admin dashboard retrieved
  */
-dashboardsRouter.get(
-  '/admin',
+adminDashboardRouter.get(
+  '/',
+  requireAuth,
   requireRoles(Role.ADMIN),
+  validateRequest({ query: dashboardQuerySchema }),
   getAdminDashboard
 );
 
-export { dashboardsRouter };
+export { adminDashboardRouter, dashboardsRouter };
