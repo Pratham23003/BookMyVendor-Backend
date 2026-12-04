@@ -57,7 +57,7 @@ export function AuthExperience({
 
     try {
       if (registering) {
-        await signUp({ name: fullName, email, password });
+        const res = await signUp({ name: fullName, email, password });
 
         if (role === "vendor") {
           try {
@@ -74,10 +74,13 @@ export function AuthExperience({
           } catch {
             /* Ignore storage errors */
           }
-          await navigate({ to: "/vendor/dashboard" });
-        } else {
-          await navigate({ to: "/explore" });
         }
+
+        if (!res.token) {
+          setNotice("Account created! Please check your email and click the verification link, then sign in.");
+          return;
+        }
+        await navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/explore" });
       } else {
         await signIn({ email, password });
         await navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/explore" });

@@ -54,9 +54,14 @@ export const authApi = {
   },
 
   signUpEmail(input: SignUpInput) {
+    const callbackURL =
+      typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
     return rawApiFetch<{ user: AuthUser; token?: string }>("/api/auth/sign-up/email", {
       method: "POST",
-      body: JSON.stringify(input),
+      body: JSON.stringify({
+        ...input,
+        ...(callbackURL ? { callbackURL } : {}),
+      }),
     });
   },
 
