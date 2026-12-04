@@ -5,8 +5,10 @@ import {
   adminCategoriesRouter,
   categoriesRouter,
 } from '../modules/categories/categories.routes.js';
+import { discoveryRouter } from '../modules/discovery/discovery.routes.js';
 import { adminVendorsRouter } from '../modules/enforcement/enforcement.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
+import { savedVendorsRouter } from '../modules/saved-vendors/saved-vendors.routes.js';
 import { vendorsRouter } from '../modules/vendors/vendors.routes.js';
 import {
   adminStorageRouter,
@@ -23,6 +25,9 @@ apiV1Router.use('/admin/verifications', adminVerificationsRouter);
 apiV1Router.use('/admin/verification-storage', adminStorageRouter);
 apiV1Router.use('/admin/vendors', adminVendorsRouter);
 apiV1Router.use('/admin/audit-logs', adminAuditRouter);
+// Mount private /vendors/onboard and /vendors/me* before public /:slug discovery routes
 apiV1Router.use('/vendors', vendorsRouter);
+apiV1Router.use('/vendors', discoveryRouter);
+apiV1Router.use('/users', savedVendorsRouter);
 
 export { apiV1Router };

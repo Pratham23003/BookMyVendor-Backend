@@ -106,6 +106,7 @@ model User {
   issuedPenalties       VendorPenalty[]        @relation("PenaltyIssuer")
   revokedPenalties      VendorPenalty[]        @relation("PenaltyRevoker")
   auditLogs             AuditLog[]             @relation("AuditActor")
+  savedVendors          SavedVendor[]
 
   @@map("user")
 }
@@ -206,6 +207,7 @@ model Vendor {
   verifications VendorVerification[]
   penalties     VendorPenalty[]
   phoneOtps     VendorPhoneOtp[]
+  savedByUsers  SavedVendor[]
 
   @@index([city, state])
   @@index([verificationStatus, isPublished, operationalStatus])
@@ -414,4 +416,19 @@ model AuditLog {
   @@index([targetType, targetId])
   @@index([createdAt])
   @@map("audit_log")
+}
+
+model SavedVendor {
+  id        String   @id @default(uuid(7))
+  userId    String
+  vendorId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, vendorId])
+  @@index([userId, createdAt])
+  @@index([vendorId])
+  @@map("saved_vendor")
 }

@@ -127,6 +127,12 @@ All checks below were executed after the final code edits:
    - Implemented `src/utils/encryption.ts` (AES-256-GCM, 96-bit random IV, AAD binding, key versioning), `src/utils/document-validator.ts` (JPEG/PNG/PDF up to 2 MB), `src/integrations/document-scanner.service.ts` (synthetic EICAR dev boundary; fail-closed in prod), `src/integrations/verification-storage.service.ts`, `src/modules/verification/`, `src/modules/enforcement/`, and `src/modules/audit/`.
    - **Verified end-to-end:** AES-256-GCM encryption/tamper detection & fail-closed production gate, phone OTP & invalidation on phone change, draft concurrency (`[201, 409, 409]`), EICAR malware/size/type rejection, encrypted DB storage, submission prerequisites, locked evidence on `PENDING_REVIEW`, admin binary download (`Cache-Control: no-store`, exact bytes), approval/publication service gate, ranking penalty, suspension (preserving consumer `/auth/me`), verification revocation & reinstatement, permanent ban, append-only audit logs, storage usage stats, and retention deletion.
    - **Production Blockers (Fail-Closed):** Real SMS provider, internal malware scanner, admin MFA/step-up, and `VERIFICATION_LIVE_COLLECTION_ENABLED=true` are required before collecting real identity documents in production.
-6. **Remaining Marketplace Phases (Pending — Next: Phase 4):**
-   - Phase 4: Public vendor discovery, search, filtering, and ranking.
-   - Later phases: Messaging, quotations, bookings, payments, commission/settlements, reviews, and notifications.
+6. **Phase 4 — Public Vendor Discovery, Search, Filtering, Ranking & Saved Vendors (Completed & Verified):**
+   - Branch: `feat/phase-4-discovery`. Added `SavedVendor` model (`@@unique([userId, vendorId])`) and applied migration `20261204112814_add_saved_vendor` to Neon `neondb`.
+   - Implemented `src/config/discovery.ts`, `src/modules/discovery/` (`GET /api/v1/vendors`, `GET /api/v1/vendors/suggestions`, `GET /api/v1/vendors/locations`, `GET /api/v1/vendors/:slug`, `GET /api/v1/vendors/:slug/services`, `GET /api/v1/vendors/:slug/portfolio`, `GET /api/v1/vendors/:slug/portfolio/:portfolioId`), and `src/modules/saved-vendors/` (`POST/GET/DELETE /api/v1/users/me/saved-vendors*`).
+   - Enforced strict public eligibility (`VERIFIED`, `ACTIVE`, `isPublished`, active owner, no blocking active penalties, >= 1 active service in active category), single-service category+price filtering, configurable 60/25/15 ranking minus active `RANKING_PENALTY`, and zero private field exposure.
+   - Added automated test runner (`npm test` via `tsx --test`) with `tests/discovery.unit.test.ts` (5 unit tests) and `tests/phase4.integration.test.ts` (5 live Neon DB integration tests).
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (10/10 passing).
+7. **Remaining Marketplace Phases (Pending — Next: Phase 5.1):**
+   - Phase 5.1: Consumer Enquiries.
+   - Later phases: Messaging, quotations, bookings, payments, commission/settlements, reviews, disputes, notifications, dashboards, and hardening.

@@ -44,6 +44,14 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Vendor onboarding and private business profile management',
       },
       {
+        name: 'Discovery',
+        description: 'Public vendor discovery, search, filtering, ranking, and profiles',
+      },
+      {
+        name: 'Saved Vendors',
+        description: 'Authenticated user saved vendor bookmarks',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

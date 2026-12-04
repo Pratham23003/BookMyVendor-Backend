@@ -1,0 +1,95 @@
+# BookMyVendor Backend — Phase & Task Tracker
+
+**Current Branch:** `feat/phase-4-discovery`  
+**Latest Applied Migration:** `20261204112814_add_saved_vendor`
+
+Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
+
+---
+
+## Completed & Verified Phases
+
+### Phase 1 — Backend Foundation
+- **Objective:** Express 5 + TypeScript ESM setup, Prisma 7 + Neon PostgreSQL, Zod env validation, Winston logging, centralized error handling, health checks, Swagger/OpenAPI.
+- **Dependencies:** None
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (live server checks + `typecheck` + `build`)
+- **Migration Status:** N/A
+- **Known Blockers:** None
+- **Relevant Files:** `src/app.ts`, `src/server.ts`, `src/config/*`, `src/middlewares/*`, `src/modules/health/*`
+
+### Phase 2 — Authentication & Authorization
+- **Objective:** Better Auth DB sessions, HTTP-only cookies, email verification, password reset, `CONSUMER`/`VENDOR`/`ADMIN` RBAC, Nodemailer SMTP/`dev-file`.
+- **Dependencies:** Phase 1
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED`
+- **Migration Status:** `20261203182149_init_auth_schema` (applied)
+- **Known Blockers:** Production SMTP credentials required for live email delivery
+- **Relevant Files:** `src/config/auth.ts`, `src/modules/auth/*`, `src/middlewares/auth.middleware.ts`, `src/utils/email.ts`
+
+### Phase 3.1 & 3.2 — Vendor Onboarding, Categories & Services
+- **Objective:** Consumer-to-vendor atomic onboarding, admin-managed categories + seed, vendor profile & service CRUD.
+- **Dependencies:** Phase 2
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED`
+- **Migration Status:** `20261203183332_add_vendor_category_service` (applied)
+- **Known Blockers:** None
+- **Relevant Files:** `src/modules/vendors/*`, `src/modules/categories/*`, `src/modules/services/*`
+
+### Phase 3.3 — Portfolio & Media Management
+- **Objective:** Cloudinary uploads, vendor logo/cover, portfolio CRUD, binary image validation, rate limiting, compensating cleanup.
+- **Dependencies:** Phase 3.1
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED`
+- **Migration Status:** `20261203184836_add_portfolio_media` (applied)
+- **Known Blockers:** `CLOUDINARY_*` credentials required for live media uploads
+- **Relevant Files:** `src/modules/portfolio/*`, `src/integrations/cloudinary.service.ts`, `src/utils/image-validator.ts`
+
+### Phase 3.4 — Vendor Verification, Trust & Enforcement
+- **Objective:** Phone OTP boundary, encrypted `BYTEA` verification documents (`AES-256-GCM`), review/approval workflow, publication eligibility, penalties, suspension, bans, audit logs.
+- **Dependencies:** Phase 3.1
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED`
+- **Migration Status:** `20261203190810_add_verification_enforcement_audit` (applied)
+- **Known Blockers:** Production SMS provider, production malware scanner, Admin MFA/step-up, `VERIFICATION_LIVE_COLLECTION_ENABLED=true`
+- **Relevant Files:** `src/modules/verification/*`, `src/modules/enforcement/*`, `src/modules/audit/*`, `src/utils/encryption.ts`
+
+### Phase 4 — Public Vendor Discovery, Search, Filtering, Ranking & Saved Vendors
+- **Objective:** Public vendor listing, search, multi-category + price + location filtering, configurable weighted ranking (60/25/15 minus active penalties), suggestions, locations, public profiles/services/portfolios, and `SavedVendor` bookmarks.
+- **Dependencies:** Phase 3.1–3.4
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 10/10 passing: 5 unit tests + 5 live Neon DB integration tests)
+- **Migration Status:** `20261204112814_add_saved_vendor` (applied)
+- **Known Blockers:** None
+- **Relevant Files:** `src/config/discovery.ts`, `src/modules/discovery/*`, `src/modules/saved-vendors/*`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/discovery.unit.test.ts`, `tests/phase4.integration.test.ts`
+
+---
+
+## Remaining Phases
+
+| Phase | Objective | Dependencies | Implementation | Testing | Migration |
+|---|---|---|---|---|---|
+| Phase 5.1 | Consumer Enquiries | Phase 4 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 5.2 | Conversations & Messaging (REST + Socket.IO) | Phase 5.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 6.1 | Customized Quotations | Phase 5.1, 5.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 6.2 | Booking Lifecycle (24h approval, 30m payment) | Phase 6.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 7.1 | Payment Infrastructure (Advance & Balance) | Phase 6.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 7.2 | Cancellations & Refunds | Phase 7.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 7.3 | Commission, Earnings & Settlements | Phase 7.1, 7.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 8.1 | Reviews & Ratings | Phase 6.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 8.2 | Reputation & Ranking | Phase 4, 8.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 8.3 | Reports, Disputes & Appeals | Phase 3.4, 6.2, 7.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 8.4 | Notifications | Phase 5.1–8.3 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 8.5 | Dashboard APIs (Consumer, Vendor, Admin) | Phase 4–8.4 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 9 | Security Hardening, E2E & Production Readiness | Phase 4–8.5 | `NOT_STARTED` | `NOT_STARTED` | N/A |
+
+---
+
+## Decisions Requiring Owner Approval (Unresolved)
+- Real payment gateway selection & fee allocation
+- Minimum permissible advance percentage
+- Remaining balance payment deadline
+- Exact settlement deadlines & advance settlement release conditions
+- Dispute window duration & automatic booking completion deadline
+- Production SMS provider & production malware scanning infrastructure
+- Production deployment platform, tax treatment, and production identity document retention periods
