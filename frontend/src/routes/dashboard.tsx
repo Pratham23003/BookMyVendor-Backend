@@ -20,7 +20,8 @@ export const Route = createFileRoute("/dashboard")({
 
 function DashboardPage() {
   const queryClient = useQueryClient();
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const isVendor = Boolean(user?.roles?.includes("VENDOR"));
 
   const consumerQuery = useQuery({
     queryKey: ["dashboard", "consumer"],
@@ -41,7 +42,7 @@ function DashboardPage() {
         throw err;
       }
     },
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && isVendor,
     retry: false,
   });
 
@@ -86,18 +87,18 @@ function DashboardPage() {
                 <h2 className="font-serif text-2xl">Consumer Summary (Last {consumerQuery.data.periodDays ?? 30} Days)</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <StatCard label="Enquiries" value={String(consumerQuery.data.enquiries?.total ?? 0)} />
-                  <StatCard label="Active Quotes" value={String(consumerQuery.data.quotations?.activeSentCount ?? 0)} />
+                  <StatCard label="Active Quotes" value={String(consumerQuery.data.quotations?.activeAwaitingResponseCount ?? consumerQuery.data.quotations?.activeSentCount ?? 0)} />
                   <StatCard label="Total Bookings" value={String(consumerQuery.data.bookings?.total ?? 0)} />
-                  <StatCard label="Net Spend" value={formatMinorInr(consumerQuery.data.spend?.netSpendMinor ?? 0)} />
+                  <StatCard label="Net Spend" value={formatMinorInr(consumerQuery.data.payments?.netSpentMinor ?? consumerQuery.data.spend?.netSpendMinor ?? 0)} />
                 </div>
               </section>
             )}
 
             {vendorQuery.data && (
               <section>
-                <h2 className="font-serif text-2xl">Vendor Studio Summary — {vendorQuery.data.vendor?.businessName ?? "Studio"}</h2>
+                <h2 className="font-serif text-2xl">Vendor Studio Summary — {vendorQuery.data.profile?.businessName ?? vendorQuery.data.vendor?.businessName ?? "Studio"}</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <StatCard label="Verification" value={vendorQuery.data.vendor?.verificationStatus ?? "UNVERIFIED"} />
+                  <StatCard label="Verification" value={vendorQuery.data.profile?.verificationStatus ?? vendorQuery.data.vendor?.verificationStatus ?? "UNVERIFIED"} />
                   <StatCard label="Vendor Bookings" value={String(vendorQuery.data.bookings?.total ?? 0)} />
                   <StatCard label="Available Earnings" value={formatMinorInr(vendorQuery.data.earnings?.availableNetMinor ?? 0)} />
                   <StatCard label="Settled Earnings" value={formatMinorInr(vendorQuery.data.earnings?.settledNetMinor ?? 0)} />

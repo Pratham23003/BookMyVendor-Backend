@@ -38,9 +38,13 @@ export function buildMatchingServiceWhere(
   };
 
   if (filter.categories && filter.categories.length > 0) {
+    const normalizedSlugs = filter.categories.map((c) => c.toLowerCase());
     categoryWhere.OR = [
-      { slug: { in: filter.categories } },
+      { slug: { in: normalizedSlugs } },
       { id: { in: filter.categories } },
+      ...filter.categories.map((c) => ({
+        name: { equals: c, mode: 'insensitive' as const },
+      })),
     ];
   }
 

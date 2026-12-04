@@ -51,16 +51,28 @@ function ExplorePage() {
     "price-low": "price_asc",
     "price-high": "price_desc",
   };
+  const categorySlugMap: Record<string, string> = {
+    Photography: "photography",
+    Videography: "videography",
+    Catering: "catering",
+    Decoration: "decoration",
+    "Makeup artists": "makeup-and-beauty",
+    "DJs & music": "dj-and-music",
+    "Event planners": "event-planning",
+    Florists: "floristry",
+    "Mehndi artists": "makeup-and-beauty",
+    "Lighting & sound": "dj-and-music",
+  };
 
   const vendorsQuery = useQuery({
     queryKey: ["vendors", "explore", { query, location, category, maxPrice, minRating, sortBy }],
     queryFn: () =>
       marketplaceApi.listVendors({
-        q: query.trim() || undefined,
-        city: location.trim() || undefined,
-        category: category !== "All services" ? category : undefined,
-        maxPriceMinor: maxPrice < 200000 ? maxPrice * 100 : undefined,
-        minRating,
+        ...(query.trim() ? { q: query.trim() } : {}),
+        ...(location.trim() ? { city: location.trim() } : {}),
+        ...(category !== "All services" ? { category: categorySlugMap[category] ?? category } : {}),
+        ...(maxPrice < 200000 ? { maxPriceMinor: maxPrice * 100 } : {}),
+        ...(minRating !== undefined ? { minRating } : {}),
         sort: sortMap[sortBy],
         limit: 24,
       }),
@@ -116,7 +128,7 @@ function ExplorePage() {
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5 border border-border bg-card px-3 py-2 font-medium text-foreground">
-                  <BadgeCheck className="size-4 text-olive" /> {vendors.length} Verified Profiles
+                  <BadgeCheck className="size-4 text-olive" /> {results.length} Verified Profiles
                 </span>
                 <span className="inline-flex items-center gap-1.5 border border-border bg-card px-3 py-2 font-medium text-foreground">
                   <span className="size-2 rounded-full bg-success" /> {availableCount} Ready for Enquiries

@@ -1,5 +1,5 @@
 export const API_BASE =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") ||
+  (import.meta.env["VITE_API_BASE_URL"] as string | undefined)?.replace(/\/+$/, "") ||
   "http://localhost:5000";
 
 export type AuthUser = {
@@ -141,23 +141,34 @@ export async function onboardVendor(payload: {
   country?: string;
   gstin?: string;
 }) {
-  const businessName = payload.businessName.trim();
+  const safeBusinessName = payload.businessName.trim() || "Event Studio";
   const city = payload.city?.trim() || "Mumbai";
+  const defaultDesc = `Professional event and celebration services by ${safeBusinessName}`;
+  const description =
+    payload.description && payload.description.trim().length >= 20
+      ? payload.description.trim()
+      : defaultDesc.length >= 20
+        ? defaultDesc
+        : `${defaultDesc} on BookMyVendor`;
+  const rawPhone = (payload.phoneNumber ?? "").replace(/[^+0-9\s()-]/g, "").trim();
+  const phoneNumber = rawPhone.length >= 7 ? rawPhone : "9999999999";
+  const addressLine =
+    payload.addressLine && payload.addressLine.trim().length >= 5
+      ? payload.addressLine.trim()
+      : `${city} Main Street`;
+
   return apiFetch("/api/v1/vendors/onboard", {
     method: "POST",
     body: JSON.stringify({
-      businessName,
-      description:
-        payload.description?.trim() ||
-        `${businessName} — professional event services available on BookMyVendor.`,
-      contactEmail: payload.contactEmail?.trim() || "vendor@bookmyvendor.com",
-      phoneNumber: payload.phoneNumber?.trim() || "+91 98765 43210",
-      addressLine: payload.addressLine?.trim() || `${city} service area`,
+      businessName: safeBusinessName,
+      description,
+      contactEmail: payload.contactEmail?.trim() || "vendor@bookmyvendor.local",
+      phoneNumber,
+      addressLine,
       city,
       state: payload.state?.trim() || "Maharashtra",
       postalCode: payload.postalCode?.trim() || "400001",
       country: payload.country?.trim() || "India",
-      ...(payload.gstin ? { gstin: payload.gstin } : {}),
     }),
   });
 }

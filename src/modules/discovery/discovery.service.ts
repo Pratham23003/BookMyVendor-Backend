@@ -17,14 +17,18 @@ function mergeCategories(query: DiscoverVendorsQuery): string[] | undefined {
 function doesServiceMatchFilter(
   service: {
     startingPriceMinor: number;
-    category: { id: string; slug: string };
+    category: { id: string; slug: string; name?: string };
   },
   filter: DiscoveryServiceFilter
 ): boolean {
   if (filter.categories && filter.categories.length > 0) {
+    const lowerFilter = filter.categories.map((c) => c.toLowerCase());
     const matchesCategory =
-      filter.categories.includes(service.category.slug) ||
-      filter.categories.includes(service.category.id);
+      lowerFilter.includes(service.category.slug.toLowerCase()) ||
+      filter.categories.includes(service.category.id) ||
+      (service.category.name
+        ? lowerFilter.includes(service.category.name.toLowerCase())
+        : false);
     if (!matchesCategory) {
       return false;
     }

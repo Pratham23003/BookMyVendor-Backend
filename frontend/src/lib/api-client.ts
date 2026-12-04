@@ -1,5 +1,5 @@
 export const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") ||
+  (import.meta.env["VITE_API_BASE_URL"] as string | undefined)?.replace(/\/+$/, "") ||
   "http://localhost:5000";
 
 export type ApiSuccessEnvelope<T> = {
@@ -18,7 +18,7 @@ export type ApiErrorEnvelope = {
 
 export class ApiClientError extends Error {
   status: number;
-  code?: string;
+  code?: string | undefined;
   details?: unknown;
 
   constructor(message: string, status: number, code?: string, details?: unknown) {

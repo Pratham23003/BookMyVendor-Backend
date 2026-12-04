@@ -106,14 +106,21 @@ export type NotificationDto = {
 export type ConsumerDashboardDto = {
   periodDays: number;
   enquiries: { total: number };
-  quotations: { total: number; activeSentCount: number };
-  bookings: { total: number; upcomingConfirmedCount: number; periodCount: number };
-  spend: { totalPaidMinor: number; totalRefundedMinor: number; netSpendMinor: number };
+  quotations: { total: number; activeAwaitingResponseCount: number; activeSentCount?: number };
+  bookings: { total: number; upcomingConfirmedCount: number; periodBookingsCount?: number; periodCount?: number };
+  payments?: { totalPaidMinor: number; totalRefundedMinor: number; netSpentMinor: number };
+  spend?: { totalPaidMinor: number; totalRefundedMinor: number; netSpendMinor: number };
 };
 
 export type VendorDashboardDto = {
   periodDays: number;
-  vendor: {
+  profile?: {
+    id: string;
+    businessName: string;
+    verificationStatus: string;
+    isPublished: boolean;
+  };
+  vendor?: {
     id: string;
     businessName: string;
     verificationStatus: string;
@@ -132,12 +139,12 @@ export function formatMinorInr(amountMinor: number): string {
 
 export const workflowApi = {
   saveVendor(vendorId: string) {
-    return apiV1<{ saved: boolean }>(`/users/saved-vendors/${encodeURIComponent(vendorId)}`, {
+    return apiV1<{ saved: boolean }>(`/users/me/saved-vendors/${encodeURIComponent(vendorId)}`, {
       method: "POST",
     });
   },
   unsaveVendor(vendorId: string) {
-    return apiV1<{ removed: boolean }>(`/users/saved-vendors/${encodeURIComponent(vendorId)}`, {
+    return apiV1<{ removed: boolean }>(`/users/me/saved-vendors/${encodeURIComponent(vendorId)}`, {
       method: "DELETE",
     });
   },
@@ -173,7 +180,7 @@ export const workflowApi = {
   },
 
   listQuotations() {
-    return apiV1<{ items: QuotationDto[] }>("/quotations");
+    return apiV1<{ items: QuotationDto[] }>("/quotations/me");
   },
   acceptQuotation(quotationId: string) {
     return apiV1<Record<string, unknown>>(
@@ -189,7 +196,10 @@ export const workflowApi = {
   },
 
   listBookings() {
-    return apiV1<{ items: BookingDto[] }>("/bookings");
+    return apiV1<{ items: BookingDto[] }>("/bookings/me");
+  },
+  listVendorBookings() {
+    return apiV1<{ items: BookingDto[] }>("/vendors/me/bookings");
   },
   approveBooking(bookingId: string) {
     return apiV1<BookingDto>(`/bookings/${encodeURIComponent(bookingId)}/approve`, {
@@ -242,7 +252,7 @@ export const workflowApi = {
     );
   },
 
-  createReview(bookingId: string, input: { rating: number; title?: string; comment: string }) {
+  createReview(bookingId: string, input: { rating: number; title?: string | undefined; comment: string }) {
     return apiV1<Record<string, unknown>>(
       `/bookings/${encodeURIComponent(bookingId)}/reviews`,
       { method: "POST", body: JSON.stringify(input) }
@@ -254,7 +264,7 @@ export const workflowApi = {
   },
   markAllNotificationsRead() {
     return apiV1<Record<string, unknown>>("/notifications/read-all", {
-      method: "PATCH",
+      method: "POST",
       body: JSON.stringify({}),
     });
   },
@@ -267,13 +277,13 @@ export const workflowApi = {
 
   requestPhoneOtp() {
     return apiV1<{ phoneNumber: string; expiresAt: string }>(
-      "/vendors/me/phone-verification/request",
+      "/vendors/me/verification/phone/request-otp",
       { method: "POST" }
     );
   },
   verifyPhoneOtp(otp: string) {
     return apiV1<{ phoneVerified: boolean; phoneVerifiedAt: string }>(
-      "/vendors/me/phone-verification/verify",
+      "/vendors/me/verification/phone/verify-otp",
       { method: "POST", body: JSON.stringify({ otp }) }
     );
   },

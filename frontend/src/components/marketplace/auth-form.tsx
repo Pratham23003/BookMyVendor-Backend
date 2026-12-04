@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Flower2 } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import authCoupleHero from "@/assets/auth-couple-hero.jpg";
+import { AUTH_QUERY_KEY } from "@/hooks/use-auth";
 import { refreshSession } from "@/hooks/use-session";
 import { onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
 import {
@@ -28,6 +30,7 @@ export function AuthExperience({
   initialRole: AccountRole;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [role, setRole] = useState<AccountRole>(initialRole);
   const [serviceCategory, setServiceCategory] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -93,23 +96,37 @@ export function AuthExperience({
       }
       await signInEmail({ email, password });
       let isVendorLogin = false;
-      try {
-        const pending = localStorage.getItem("bookmyvendor-pending-vendor-onboard");
-        if (pending) {
+      const pending = (() => {
+        try {
+          return localStorage.getItem("bookmyvendor-pending-vendor-onboard");
+        } catch {
+          return null;
+        }
+      })();
+      if (pending) {
+        try {
           const payload = JSON.parse(pending) as Parameters<typeof onboardVendor>[0];
           await onboardVendor(payload);
           localStorage.removeItem("bookmyvendor-pending-vendor-onboard");
           isVendorLogin = true;
+        } catch (onboardErr) {
+          const msg = onboardErr instanceof Error ? onboardErr.message : "";
+          if (msg.toLowerCase().includes("already owns a vendor")) {
+            localStorage.removeItem("bookmyvendor-pending-vendor-onboard");
+            isVendorLogin = true;
+          } else {
+            await queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+            await refreshSession();
+            setNotice(msg || "Signed in, but vendor onboarding could not finish. Please complete your studio setup.");
+            setSubmitting(false);
+            return;
+          }
         }
-      } catch {
-        /* Ignore pending onboard errors */
       }
+      await queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
       const resolvedUser = await refreshSession();
       void navigate({
-        to:
-          isVendorLogin || resolvedUser?.role?.toUpperCase() === "VENDOR" || role === "vendor"
-            ? "/vendor/dashboard"
-            : "/",
+        to: isVendorLogin || resolvedUser?.role?.toUpperCase() === "VENDOR" ? "/vendor/dashboard" : "/",
       });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Authentication failed. Please try again.");

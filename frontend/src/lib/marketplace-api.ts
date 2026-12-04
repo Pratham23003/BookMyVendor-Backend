@@ -56,7 +56,12 @@ export type PublicVendorPortfolioDto = {
   id: string;
   title?: string | null;
   caption?: string | null;
-  mediaUrl: string;
+  mediaUrl?: string | null;
+  media?: Array<{
+    id: string;
+    secureUrl: string;
+    altText?: string | null;
+  }>;
 };
 
 export type PublicVendorProfileDto = DiscoveryVendorItemDto & {
@@ -116,8 +121,13 @@ export function mapDiscoveryVendorToCard(item: DiscoveryVendorItemDto): Vendor {
 export function mapPublicProfileToVendor(profile: PublicVendorProfileDto): Vendor {
   const cover = profile.coverImageUrl || profile.logoUrl || FALLBACK_COVERS[0]!;
   const portfolioUrls = profile.portfolios
-    .map((p) => p.mediaUrl)
-    .filter((url) => Boolean(url));
+    .flatMap((p) => {
+      if (Array.isArray(p.media) && p.media.length > 0) {
+        return p.media.map((m) => m.secureUrl);
+      }
+      return p.mediaUrl ? [p.mediaUrl] : [];
+    })
+    .filter((url): url is string => Boolean(url));
   const gallery =
     portfolioUrls.length > 0 ? portfolioUrls : [cover, FALLBACK_COVERS[1]!, FALLBACK_COVERS[2]!];
 

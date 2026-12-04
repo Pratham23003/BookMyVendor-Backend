@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -17,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AUTH_QUERY_KEY } from "@/hooks/use-auth";
 import { useSession } from "@/hooks/use-session";
 import brandLogoMark from "@/assets/bookmyvendor-mark.png";
 import { formatRupees, type Vendor } from "@/lib/marketplace-data";
@@ -50,7 +52,15 @@ export function SiteHeader() {
   const navRef = useRef<HTMLElement | null>(null);
   const navLinkRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const queryClient = useQueryClient();
   const { user, loading, logout } = useSession();
+
+  async function handleLogout() {
+    await logout();
+    queryClient.setQueryData(AUTH_QUERY_KEY, null);
+    await queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
+    setMenuOpen(false);
+  }
   const userInitials = user?.name
     ? user.name
         .split(" ")
@@ -120,9 +130,13 @@ export function SiteHeader() {
             </div>
           ) : user ? (
             <>
-              {user.role?.toUpperCase() === "VENDOR" && (
+              {user.role?.toUpperCase() === "VENDOR" ? (
                 <Button variant="ghost" size="sm" asChild>
                   <Link to="/vendor/dashboard">Studio</Link>
+                </Button>
+              ) : (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link to="/dashboard">Dashboard</Link>
                 </Button>
               )}
               <div className="group relative">
@@ -145,7 +159,7 @@ export function SiteHeader() {
                   {user.name}
                 </span>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => void logout()}>
+              <Button variant="ghost" size="sm" onClick={() => void handleLogout()}>
                 Sign out
               </Button>
             </>
@@ -183,36 +197,27 @@ export function SiteHeader() {
           ))}
           {user ? (
             <>
-              {user.role?.toUpperCase() === "VENDOR" && (
-                <Button variant="ghost" className="justify-start" asChild onClick={() => setMenuOpen(false)}>
-                  <Link to="/vendor/dashboard">Studio</Link>
-                </Button>
-              )}
               <Button variant="ghost" className="justify-start" asChild onClick={() => setMenuOpen(false)}>
-                <Link to={user.role?.toUpperCase() === "VENDOR" ? "/vendor/profile" : "/profile"}>
-                  Profile
+                <Link to={user.role?.toUpperCase() === "VENDOR" ? "/vendor/dashboard" : "/dashboard"}>
+                  {user.role?.toUpperCase() === "VENDOR" ? "Studio" : "Dashboard"}
                 </Link>
               </Button>
-              <Button
-                variant="ghost"
-                className="justify-start"
-                onClick={() => {
-                  setMenuOpen(false);
-                  void logout();
-                }}
-              >
+              <Button variant="ghost" className="justify-start" asChild onClick={() => setMenuOpen(false)}>
+                <Link to={user.role?.toUpperCase() === "VENDOR" ? "/vendor/profile" : "/profile"}>My profile</Link>
+              </Button>
+              <Button variant="ghost" className="justify-start" onClick={() => void handleLogout()}>
                 Sign out
               </Button>
             </>
           ) : (
             <>
-              <Button variant="ghost" className="justify-start" asChild>
+              <Button variant="ghost" className="justify-start" asChild onClick={() => setMenuOpen(false)}>
                 <Link to="/join/vendor">Become a vendor</Link>
               </Button>
-              <Button variant="ghost" className="justify-start" asChild>
+              <Button variant="ghost" className="justify-start" asChild onClick={() => setMenuOpen(false)}>
                 <Link to="/login">Log in</Link>
               </Button>
-              <Button className="mt-2" asChild>
+              <Button className="mt-2" asChild onClick={() => setMenuOpen(false)}>
                 <Link to="/join">Get started <ArrowRight /></Link>
               </Button>
             </>

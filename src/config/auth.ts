@@ -83,8 +83,9 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path === '/sign-up/email' && ctx.body?.email) {
-        const existing = await prisma.user.findUnique({
-          where: { email: String(ctx.body.email).trim().toLowerCase() },
+        const normalizedEmail = String(ctx.body.email).trim().toLowerCase();
+        const existing = await prisma.user.findFirst({
+          where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
           select: { id: true },
         });
         if (existing) {

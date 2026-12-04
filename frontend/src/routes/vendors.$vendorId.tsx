@@ -108,6 +108,15 @@ function VendorProfilePage() {
       setEnquiryNotice("Please complete all enquiry fields.");
       return;
     }
+    if (requirements.length < 10) {
+      setEnquiryNotice("Please describe your event requirements in at least 10 characters.");
+      return;
+    }
+    const startDate = new Date(`${eventDate}T10:00:00Z`);
+    if (Number.isNaN(startDate.getTime()) || startDate.getTime() <= Date.now()) {
+      setEnquiryNotice("Please choose a future event date.");
+      return;
+    }
 
     setSubmittingEnquiry(true);
     try {
@@ -197,7 +206,13 @@ function VendorProfilePage() {
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="enq-date">Event date</Label>
-                    <Input id="enq-date" name="eventDate" type="date" required />
+                    <Input
+                      id="enq-date"
+                      name="eventDate"
+                      type="date"
+                      min={new Date(Date.now() + 86_400_000).toISOString().split("T")[0]}
+                      required
+                    />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="enq-city">City</Label>
@@ -205,7 +220,7 @@ function VendorProfilePage() {
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="enq-req">Requirements</Label>
-                    <Textarea id="enq-req" name="requirements" rows={3} placeholder="Tell the vendor what you need…" required />
+                    <Textarea id="enq-req" name="requirements" rows={3} minLength={10} placeholder="Tell the vendor what you need (at least 10 characters)…" required />
                   </div>
                   {enquiryNotice && <p className="text-xs text-destructive">{enquiryNotice}</p>}
                   <Button type="submit" className="h-10 w-full" disabled={submittingEnquiry}>

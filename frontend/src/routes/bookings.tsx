@@ -35,9 +35,24 @@ function BookingsPage() {
     retry: false,
   });
 
+  const isVendor = Boolean(user?.roles?.includes("VENDOR"));
+
   const bookingsQuery = useQuery({
-    queryKey: ["bookings"],
-    queryFn: () => workflowApi.listBookings(),
+    queryKey: ["bookings", isVendor],
+    queryFn: async () => {
+      const consumerRes = await workflowApi.listBookings();
+      if (!isVendor) return consumerRes;
+      try {
+        const vendorRes = await workflowApi.listVendorBookings();
+        const byId = new Map<string, BookingDto>();
+        for (const item of [...consumerRes.items, ...vendorRes.items]) {
+          byId.set(item.id, item);
+        }
+        return { items: Array.from(byId.values()) };
+      } catch {
+        return consumerRes;
+      }
+    },
     enabled: isAuthenticated,
     retry: false,
   });
@@ -69,7 +84,7 @@ function BookingsPage() {
           amountMinor: order.amountMinor,
           currency: order.currency,
           bookingReference: booking.bookingReference,
-          prefill: user ? { name: user.name, email: user.email } : undefined,
+          ...(user ? { prefill: { name: user.name, email: user.email } } : {}),
         });
         await workflowApi.verifyRazorpayPayment(result);
         setActionNotice("Payment verified via Razorpay!");
@@ -87,10 +102,10 @@ function BookingsPage() {
   }
 
   const reviewMutation = useMutation({
-    mutationFn: (payload: { bookingId: string; rating: number; title?: string; comment: string }) =>
+    mutationFn: (payload: { bookingId: string; rating: number; title?: string | undefined; comment: string }) =>
       workflowApi.createReview(payload.bookingId, {
         rating: payload.rating,
-        title: payload.title,
+        ...(payload.title ? { title: payload.title } : {}),
         comment: payload.comment,
       }),
     onSuccess: async () => {
@@ -107,10 +122,11 @@ function BookingsPage() {
     event.preventDefault();
     if (!reviewBookingId) return;
     const fd = new FormData(event.currentTarget);
+    const titleVal = String(fd.get("title") ?? "").trim();
     reviewMutation.mutate({
       bookingId: reviewBookingId,
       rating: Number(fd.get("rating") ?? 5),
-      title: String(fd.get("title") ?? "").trim() || undefined,
+      ...(titleVal ? { title: titleVal } : {}),
       comment: String(fd.get("comment") ?? "").trim(),
     });
   }
@@ -260,7 +276,7 @@ function BookingsPage() {
                             </div>
                             <div className="space-y-1">
                               <Label htmlFor="rev-comment">Review</Label>
-                              <Textarea id="rev-comment" name="comment" rows={3} required />
+                              <Textarea id="rev-comment" name="comment" rows={3} minLength={5} required />
                             </div>
                             <div className="flex gap-2">
                               <Button type="submit" size="sm" disabled={reviewMutation.isPending}>Submit review</Button>
