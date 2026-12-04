@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   BadgeCheck,
   CalendarDays,
   Mail,
@@ -8,23 +9,23 @@ import {
   MessageCircle,
   Phone,
   Save,
-  Sparkles,
-  UserRound,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 
+import authCoupleHero from "@/assets/auth-couple-hero.jpg";
+import { BrandMark, SiteFooter } from "@/components/marketplace/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SiteFooter, SiteHeader } from "@/components/marketplace/shared";
 import { useSession } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
     meta: [
-      { title: "My Profile | BookMyVendor" },
-      { name: "description", content: "Manage your client profile details, city, and celebration preferences on BookMyVendor." },
+      { title: "Client Profile | BookMyVendor" },
+      { name: "description", content: "Manage your client profile, city, and celebration preferences on BookMyVendor." },
     ],
   }),
   component: ClientProfilePage,
@@ -63,151 +64,134 @@ function ClientProfilePage() {
   }
 
   return (
-    <div>
-      <SiteHeader />
-      <main className="min-h-screen bg-background">
-        <section className="border-b border-border bg-secondary/55">
-          <div className="mx-auto max-w-[1160px] px-5 py-9 sm:px-8 lg:px-12">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.13em] text-primary">
-              <Sparkles className="size-3.5" /> Client Account
-            </p>
-            <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-4">
-                <span className="flex size-16 shrink-0 items-center justify-center rounded-full border border-border bg-card font-serif text-2xl font-semibold text-primary shadow-xs">
-                  {user?.image ? (
-                    <img src={user.image} alt={fullName} className="size-full rounded-full object-cover" />
-                  ) : (
-                    initials
-                  )}
-                </span>
-                <div>
-                  <h1 className="font-serif text-3xl font-medium text-foreground sm:text-4xl">{fullName}</h1>
-                  <p className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5"><Mail className="size-3.5" /> {email}</span>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-olive">
-                      <BadgeCheck className="size-3.5" /> Verified Client
-                    </span>
-                  </p>
-                </div>
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border bg-card px-5">
+        <div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between">
+          <BrandMark />
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" /> Go to Home Page
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:px-12 lg:py-10">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">CLIENT VIEW</p>
+            <h1 className="mt-1 font-serif text-3xl font-medium sm:text-4xl">Your profile</h1>
+          </div>
+          <span className="inline-flex items-center gap-1.5 border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
+            <BadgeCheck className="size-3.5 text-olive" /> Verified client account
+          </span>
+        </div>
+
+        <div className="relative h-[250px] overflow-hidden border border-border bg-muted sm:h-[300px]">
+          <img
+            src={authCoupleHero}
+            alt={fullName}
+            className="size-full object-cover object-[center_35%]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+          <div className="absolute inset-x-6 bottom-6 flex items-end justify-between gap-4 text-white">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-white/80">
+                {eventType} · Client
+              </p>
+              <h2 className="mt-1 font-serif text-3xl font-medium sm:text-4xl">{fullName}</h2>
+              <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-white/85">
+                <MapPin className="size-3.5" /> {city}
+              </p>
+            </div>
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/15 font-serif text-xl font-semibold text-white backdrop-blur-sm">
+              {user?.image ? (
+                <img src={user.image} alt={fullName} className="size-full rounded-full object-cover" />
+              ) : (
+                initials
+              )}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border pb-4 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5"><Mail className="size-3.5 text-primary" /> {email}</span>
+          <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5 text-primary" /> {phone}</span>
+          <span className="inline-flex items-center gap-1.5"><ShieldCheck className="size-3.5 text-olive" /> Better Auth session active</span>
+        </div>
+
+        <div className="mt-8 grid gap-8 lg:grid-cols-[1.35fr_0.65fr]">
+          <form onSubmit={handleSave} className="space-y-6 border border-border bg-card p-6 sm:p-8">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">ABOUT</p>
+              <h3 className="mt-1 font-serif text-2xl font-medium">A little about your celebration.</h3>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                Keep your contact and celebration preferences updated so vendors can prepare accurate quotes.
+              </p>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="client-name">Full name</Label>
+                <Input id="client-name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" className="bg-card" asChild>
-                  <Link to="/bookings"><CalendarDays className="size-4" /> My Bookings</Link>
+
+              <div className="space-y-2">
+                <Label htmlFor="client-email">Email address</Label>
+                <Input id="client-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="client-phone">Phone number</Label>
+                <Input id="client-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="client-city">Base city</Label>
+                <Input id="client-city" value={city} onChange={(e) => setCity(e.target.value)} />
+              </div>
+            </div>
+
+            <div className="space-y-2 sm:max-w-xs">
+              <Label>Primary event type</Label>
+              <Select value={eventType} onValueChange={setEventType}>
+                <SelectTrigger aria-label="Primary event type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {["Wedding", "Engagement", "Birthday", "Corporate", "Anniversary", "Social Gathering"].map((t) => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex justify-end border-t border-border pt-5">
+              <Button type="submit" disabled={saving} className="gap-2 px-6">
+                <Save className="size-4" /> {saving ? "Saving..." : "Save changes"}
+              </Button>
+            </div>
+          </form>
+
+          <aside className="space-y-5">
+            <div className="border border-border bg-card p-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">CELEBRATIONS</p>
+              <h3 className="mt-1 font-serif text-2xl font-medium">Manage your plans.</h3>
+              <div className="mt-5 grid gap-2.5 border-t border-border pt-4">
+                <Button variant="outline" className="justify-start gap-2" asChild>
+                  <Link to="/bookings"><CalendarDays className="size-4" /> My Bookings &amp; Quotes</Link>
                 </Button>
-                <Button variant="outline" size="sm" className="bg-card" asChild>
-                  <Link to="/messages"><MessageCircle className="size-4" /> Messages</Link>
+                <Button variant="outline" className="justify-start gap-2" asChild>
+                  <Link to="/messages"><MessageCircle className="size-4" /> Vendor Messages</Link>
+                </Button>
+                <Button className="justify-start" asChild>
+                  <Link to="/explore">Explore Verified Vendors</Link>
                 </Button>
               </div>
             </div>
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-[1160px] px-5 py-10 sm:px-8 lg:px-12">
-          <div className="grid gap-8 lg:grid-cols-[1.35fr_0.65fr]">
-            <form onSubmit={handleSave} className="space-y-6 border border-border bg-card p-6 sm:p-8">
-              <div className="border-b border-border pb-4">
-                <h2 className="font-serif text-2xl font-medium">Personal &amp; Event Details</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Keep your contact and celebration preferences updated so vendors can send accurate quotes.
-                </p>
-              </div>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="client-name">Full name</Label>
-                  <div className="relative">
-                    <UserRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="client-name"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="pl-9"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="client-email">Email address</Label>
-                  <div className="relative">
-                    <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="client-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="pl-9"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="client-phone">Phone number</Label>
-                  <div className="relative">
-                    <Phone className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="client-phone"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="pl-9"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="client-city">City / Region</Label>
-                  <div className="relative">
-                    <MapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      id="client-city"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="pl-9"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2 sm:max-w-xs">
-                <Label>Primary event type</Label>
-                <Select value={eventType} onValueChange={setEventType}>
-                  <SelectTrigger aria-label="Primary event type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {["Wedding", "Engagement", "Birthday", "Corporate", "Anniversary", "Social Gathering"].map((t) => (
-                      <SelectItem key={t} value={t}>{t}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex justify-end border-t border-border pt-5">
-                <Button type="submit" disabled={saving} className="gap-2 px-6">
-                  <Save className="size-4" /> {saving ? "Saving..." : "Save profile"}
-                </Button>
-              </div>
-            </form>
-
-            <aside className="space-y-5">
-              <div className="border border-border bg-card p-6">
-                <h3 className="font-serif text-xl font-medium">Quick Actions</h3>
-                <div className="mt-4 grid gap-2.5">
-                  <Button variant="outline" className="justify-start" asChild>
-                    <Link to="/explore">Explore verified vendors</Link>
-                  </Button>
-                  <Button variant="outline" className="justify-start" asChild>
-                    <Link to="/bookings">View bookings &amp; quotes</Link>
-                  </Button>
-                  <Button variant="outline" className="justify-start" asChild>
-                    <Link to="/messages">Open vendor messages</Link>
-                  </Button>
-                </div>
-              </div>
-            </aside>
-          </div>
-        </section>
+          </aside>
+        </div>
       </main>
       <SiteFooter />
     </div>

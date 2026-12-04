@@ -30,7 +30,7 @@ function VendorProfilePreview() {
   const price = Number(profile?.planPrice ?? 0);
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card px-5"><div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between"><BrandMark /><a href="/vendor/dashboard" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Back to vendor studio</a></div></header>
+      <header className="border-b border-border bg-card px-5"><div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between"><BrandMark /><a href="/" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Go to Home Page</a></div></header>
       <main className="mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:px-12 lg:py-10">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Client view</p><h1 className="mt-1 font-serif text-3xl sm:text-4xl">Your profile preview</h1></div><span className="inline-flex items-center gap-2 border border-border bg-card px-3 py-2 text-xs text-muted-foreground"><Globe2 className="size-4" />{profile?.published ? "Published in this preview" : "Draft preview · only you can see this"}</span></div>
         <section className="relative flex min-h-[230px] items-end overflow-hidden bg-secondary sm:min-h-[330px]">
