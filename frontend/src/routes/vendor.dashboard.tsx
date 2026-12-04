@@ -204,7 +204,7 @@ function VendorDashboard() {
           Your account is currently a consumer account. Switch to your dashboard or apply to become a vendor.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Button asChild><Link to="/dashboard">Go to Dashboard</Link></Button>
+          <Button asChild><Link to="/">Go to Home Page</Link></Button>
           <Button variant="outline" asChild><Link to="/join/vendor">Become a vendor</Link></Button>
         </div>
       </div>

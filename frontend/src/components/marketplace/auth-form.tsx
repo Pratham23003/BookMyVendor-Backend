@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Flower2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import authCoupleHero from "@/assets/auth-couple-hero.jpg";
+import { onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
 import {
   Select,
   SelectContent,
@@ -13,9 +15,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAuth } from "@/hooks/use-auth";
-import { ApiClientError } from "@/lib/api-client";
-import { authApi } from "@/lib/auth-api";
 import { vendorCategories } from "@/lib/marketplace-data";
 
 type AccountRole = "consumer" | "vendor";
@@ -28,23 +27,18 @@ export function AuthExperience({
   initialRole: AccountRole;
 }) {
   const navigate = useNavigate();
-  const { signIn, signUp, signOut, isSigningIn, isSigningUp } = useAuth();
   const [role, setRole] = useState<AccountRole>(initialRole);
   const [serviceCategory, setServiceCategory] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState("");
   const registering = mode === "register";
-  const submitting = isSigningIn || isSigningUp;
 
   async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice("");
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
-    const fullName = String(formData.get("fullName") ?? "").trim();
-    const businessName = String(formData.get("businessName") ?? "").trim();
-    const phone = String(formData.get("phone") ?? "").trim();
 
     if (registering && password !== String(formData.get("confirmPassword") ?? "")) {
       setNotice("Those passwords do not match. Please check and try again.");
@@ -55,56 +49,44 @@ export function AuthExperience({
       return;
     }
 
+    setSubmitting(true);
+    setNotice("");
     try {
       if (registering) {
-        const res = await signUp({ name: fullName, email, password });
-
+        const name = String(formData.get("fullName") ?? "").trim() || "User";
+        await signUpEmail({ name, email, password });
         if (role === "vendor") {
-          try {
-            localStorage.setItem(
-              "bookmyvendor-vendor-setup-preview",
-              JSON.stringify({
-                owner: fullName,
-                business: businessName,
-                email,
-                phone,
-                category: serviceCategory,
-              })
-            );
-          } catch {
-            /* Ignore storage errors */
-          }
+          const businessName = String(formData.get("businessName") ?? "").trim() || name;
+          const city = String(formData.get("city") ?? "").trim() || "Mumbai";
+          const gstin = String(formData.get("gstin") ?? "").trim() || undefined;
+          await onboardVendor({ businessName, city, ...(gstin ? { gstin } : {}) });
         }
-
-        if (!res.token) {
-          if (res.user?.emailVerified) {
-            setNotice("An account with this email already exists. Please sign in (or use Continue with Google).");
-          } else {
-            setNotice("Account created! Please check your email and click the verification link, then sign in.");
-          }
-          return;
-        }
-        await navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/explore" });
-      } else {
-        await signIn({ email, password });
-        if (role === "vendor") {
-          const me = await authApi.getMe();
-          if (!me.user.roles?.includes("VENDOR")) {
-            await signOut();
-            setNotice("This account is not registered as a vendor. Switch to 'I’m planning an event' to sign in.");
-            return;
-          }
-          await navigate({ to: "/vendor/dashboard" });
-        } else {
-          await navigate({ to: "/explore" });
-        }
+        const msg =
+          "Sign up successful! Please verify your email inbox. Redirecting in a few seconds...";
+        toast.success(msg, { duration: 4500 });
+        setNotice(msg);
+        window.setTimeout(() => {
+          void navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/" });
+        }, 4500);
+        return;
       }
+      await signInEmail({ email, password });
+      void navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/" });
     } catch (error) {
-      if (error instanceof ApiClientError) {
-        setNotice(error.message);
-      } else {
-        setNotice("Unable to reach the server. Please check that the backend is running and try again.");
-      }
+      setNotice(error instanceof Error ? error.message : "Authentication failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGoogleAuth() {
+    setSubmitting(true);
+    setNotice("");
+    try {
+      await signInGoogle();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Google sign-in is not configured on the backend yet.");
+      setSubmitting(false);
     }
   }
 
@@ -174,10 +156,18 @@ export function AuthExperience({
                   <Input id="fullName" name="fullName" autoComplete="name" placeholder="Your name" required />
                 </div>
                 {role === "vendor" && (
-                  <div className="space-y-2">
-                    <Label htmlFor="businessName">Business name</Label>
-                    <Input id="businessName" name="businessName" autoComplete="organization" placeholder="Your studio or business" required />
-                  </div>
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="businessName">Business name</Label>
+                      <Input id="businessName" name="businessName" autoComplete="organization" placeholder="Your studio or business" required />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="gstin">
+                        GSTIN <span className="font-normal text-muted-foreground">(optional)</span>
+                      </Label>
+                      <Input id="gstin" name="gstin" placeholder="e.g. 27ABCDE1234F1Z5" maxLength={15} className="uppercase" />
+                    </div>
+                  </>
                 )}
               </>
             )}
@@ -234,35 +224,45 @@ export function AuthExperience({
               </div>
             )}
             {notice && <p role="status" className="border border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">{notice}</p>}
-            <Button type="submit" className="mt-2 h-12 w-full" disabled={submitting}>
-              {submitting
-                ? registering
-                  ? "Creating account..."
-                  : "Signing in..."
-                : registering
-                  ? "Create account"
-                  : "Sign in"}
+            <Button type="submit" disabled={submitting} className="mt-2 h-12 w-full">
+              {submitting ? "Please wait..." : registering ? "Create account" : "Sign in"}
               <ArrowRight className="size-4" />
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 w-full"
-              disabled={submitting}
-              onClick={() => {
-                setNotice("");
-                const target =
-                  typeof window !== "undefined"
-                    ? `${window.location.origin}${role === "vendor" ? "/vendor/dashboard" : "/explore"}`
-                    : undefined;
-                void authApi.signInWithGoogle(target).catch((err) => {
-                  setNotice(err instanceof Error ? err.message : "Google sign-in failed.");
-                });
-              }}
-            >
-              Continue with Google
-            </Button>
           </form>
+
+          <div className="my-5 flex items-center gap-3">
+            <span className="h-px flex-1 bg-border" />
+            <span className="text-xs uppercase tracking-wider text-muted-foreground">or</span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitting}
+            className="h-11 w-full gap-2.5 bg-card"
+            onClick={() => void handleGoogleAuth()}
+          >
+            <svg viewBox="0 0 24 24" className="size-4 shrink-0" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+              />
+            </svg>
+            Continue with Google
+          </Button>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {registering ? "Already have an account?" : "New to BookMyVendor?"}{" "}

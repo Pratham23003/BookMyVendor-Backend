@@ -46,8 +46,8 @@ export const vendors: Vendor[] = [
     description: "Honest, artful photographs that let you feel the day all over again.",
     about:
       "We are a small team of photographers who care about the in-between moments as much as the grand ones. From the first family portrait to the last dance, we document your celebration with warmth, patience and a considered eye.",
-    cover: musicCover,
-    gallery: [musicCover, lightingCover, photographyCover],
+    cover: photographyCover,
+    gallery: [photographyCover, decorCover, cateringCover],
     available: true,
     services: [
       { name: "Wedding day story", price: "From ₹48,000", detail: "One lead photographer, full-day coverage" },
@@ -85,8 +85,8 @@ export const vendors: Vendor[] = [
     description: "Florals and spaces that feel like they were made just for you.",
     about:
       "We design quietly memorable spaces, shaped by your story and the season. Expect considered florals, beautiful textures, and a team that takes care of every last detail on the day.",
-    cover: makeupCover,
-    gallery: [makeupCover, decorCover, photographyCover],
+    cover: decorCover,
+    gallery: [decorCover, photographyCover, cateringCover],
     available: true,
     services: [
       { name: "Ceremony florals", price: "From ₹65,000", detail: "A bespoke ceremony installation" },
@@ -123,8 +123,8 @@ export const vendors: Vendor[] = [
     description: "Live strings, thoughtful playlists and a dance floor with a pulse.",
     about:
       "We pair live musicians with a DJ set that moves with your guests. Our work spans intimate ceremonies, lively sangeets and the kind of dance floors nobody wants to leave.",
-    cover: photographyCover,
-    gallery: [photographyCover, cateringCover, decorCover],
+    cover: musicCover,
+    gallery: [musicCover, lightingCover, photographyCover],
     available: true,
     services: [
       { name: "Live ceremony set", price: "From ₹35,000", detail: "A three-piece ensemble for your ceremony" },
@@ -133,21 +133,21 @@ export const vendors: Vendor[] = [
   },
   {
     id: "henna-by-amara",
-    name: "Henna by Amara",
-    category: "Mehndi artists",
+    name: "Amara Bridal Studio",
+    category: "Makeup artists",
     location: "Delhi, NCR",
     price: 18000,
     rating: 4.8,
     reviewCount: 73,
-    description: "Fine-line henna, made personal with delicate botanical details.",
+    description: "Soft-glam bridal artistry, tailored with luminous natural skin finishes.",
     about:
-      "Amara creates hand-drawn designs inspired by the people and places you love. Every appointment begins with a conversation, so your henna feels personal from the first line.",
+      "Amara creates timeless bridal looks inspired by your attire and celebration lighting. Every appointment begins with a consultation so you feel effortlessly yourself.",
     cover: makeupCover,
     gallery: [makeupCover, decorCover, photographyCover],
     available: true,
     services: [
-      { name: "Bridal henna", price: "From ₹18,000", detail: "Custom bridal design with natural henna" },
-      { name: "Guest henna bar", price: "From ₹12,000", detail: "Two-hour guest experience for your celebration" },
+      { name: "Bridal makeup & hair", price: "From ₹18,000", detail: "Full bridal styling with trial consultation" },
+      { name: "Family & party glam", price: "From ₹12,000", detail: "Two-hour studio session for celebration guests" },
     ],
   },
 ];

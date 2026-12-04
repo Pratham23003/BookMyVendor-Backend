@@ -77,7 +77,10 @@ function ExplorePage() {
     ...(minRating !== undefined ? { minRating } : {}),
   });
   const liveResults = vendorsQuery.data?.items.map(mapDiscoveryVendorToCard);
-  const results = vendorsQuery.isError || !liveResults ? fallbackResults : liveResults;
+  const results =
+    vendorsQuery.isError || !liveResults || liveResults.length === 0
+      ? fallbackResults
+      : liveResults;
 
   const hasFilters = Boolean(
     query || location || eventDate || category !== "All services" || maxPrice < 200000 || minRating || availableOnly,

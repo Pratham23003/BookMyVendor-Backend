@@ -17,32 +17,20 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAuth } from "@/hooks/use-auth";
+import { useSession } from "@/hooks/use-session";
+import brandLogoMark from "@/assets/bookmyvendor-mark.png";
 import { formatRupees, type Vendor } from "@/lib/marketplace-data";
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
-    <Link to="/" aria-label="BookMyVendor home" className="inline-flex items-center gap-2.5">
-      <svg viewBox="0 0 64 64" className="size-10 shrink-0" fill="none" aria-hidden="true">
-        <path
-          d="M20 14H34C40.5 14 44.5 17.5 44.5 22.8C44.5 26.8 41.8 29.8 37.5 31C42.5 32 46 35.6 46 40.8C46 46.8 41.2 50.5 34 50.5H20C16.7 50.5 14 47.8 14 44.5V20C14 16.7 16.7 14 20 14Z"
-          stroke="#8C3B2B"
-          strokeWidth="5.5"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M21 31L28.5 38.5L47 19"
-          stroke="#8C3B2B"
-          strokeWidth="5.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M50 34L51.5 37.5L55 39L51.5 40.5L50 44L48.5 40.5L45 39L48.5 37.5L50 34Z"
-          fill="#8C3B2B"
-        />
-      </svg>
-      <span className={`font-serif text-2xl font-semibold text-foreground ${compact ? "hidden sm:block" : ""}`}>
+    <Link to="/" aria-label="BookMyVendor home" className="inline-flex items-center gap-2">
+      <img
+        src={brandLogoMark}
+        alt=""
+        aria-hidden="true"
+        className="-mt-1 size-9 shrink-0 object-contain mix-blend-multiply"
+      />
+      <span className={`translate-y-[1px] font-serif text-2xl font-semibold leading-none tracking-tight text-foreground ${compact ? "hidden sm:block" : ""}`}>
         BookMy<span className="text-primary">Vendor</span>
       </span>
     </Link>
@@ -62,9 +50,17 @@ export function SiteHeader() {
   const navRef = useRef<HTMLElement | null>(null);
   const navLinkRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { user, logout } = useSession();
+  const userInitials = user?.name
+    ? user.name
+        .split(" ")
+        .map((part) => part.charAt(0))
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "U";
   const activeNav = navigation.findIndex((item) => item.to === pathname);
   const indicatorNav = hoveredNav ?? activeNav;
-  const { user, isAuthenticated, signOut, isSigningOut } = useAuth();
 
   useEffect(() => {
     const moveIndicator = () => {
@@ -117,30 +113,33 @@ export function SiteHeader() {
           />
         </nav>
         <div className="hidden items-center gap-2 md:flex">
-          {isAuthenticated && user ? (
+          {user ? (
             <>
               <Button variant="ghost" size="sm" asChild>
-                <Link to="/dashboard">Dashboard</Link>
+                <Link to="/vendor/dashboard">Studio</Link>
               </Button>
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/bookings">Bookings</Link>
-              </Button>
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/messages">Messages</Link>
-              </Button>
-              {user.roles?.includes("VENDOR") && (
-                <Button variant="ghost" size="sm" asChild>
-                  <Link to="/vendor/dashboard">Studio</Link>
-                </Button>
-              )}
-              <span className="px-2 text-sm text-muted-foreground">{user.name}</span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={isSigningOut}
-                onClick={() => void signOut()}
-              >
-                {isSigningOut ? "Signing out..." : "Sign out"}
+              <div className="group relative">
+                <Link
+                  to={user.role === "VENDOR" ? "/vendor/profile" : "/profile"}
+                  title={user.name}
+                  aria-label={`Signed in as ${user.name}`}
+                  className="flex size-9 items-center justify-center rounded-full border border-border bg-secondary text-sm font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                >
+                  {user.image ? (
+                    <img src={user.image} alt={user.name} className="size-full rounded-full object-cover" />
+                  ) : (
+                    userInitials
+                  )}
+                </Link>
+                <span
+                  role="tooltip"
+                  className="pointer-events-none absolute right-0 top-full z-50 mt-2 whitespace-nowrap rounded-md bg-foreground px-2.5 py-1 text-xs font-medium text-background opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+                >
+                  {user.name}
+                </span>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => void logout()}>
+                Sign out
               </Button>
             </>
           ) : (

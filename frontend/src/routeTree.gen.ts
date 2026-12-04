@@ -17,6 +17,7 @@ import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MessagesRouteImport } from './routes/messages'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as JoinVendorRouteImport } from './routes/join.vendor'
 import { Route as VendorDashboardRouteImport } from './routes/vendor.dashboard'
 import { Route as VendorProfileRouteImport } from './routes/vendor.profile'
@@ -62,6 +63,11 @@ const MessagesRoute = MessagesRouteImport.update({
   path: '/messages',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JoinVendorRoute = JoinVendorRouteImport.update({
   id: '/vendor',
   path: '/vendor',
@@ -92,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/join': typeof JoinRouteWithChildren
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
+  '/profile': typeof ProfileRoute
   '/join/vendor': typeof JoinVendorRoute
   '/vendor/dashboard': typeof VendorDashboardRoute
   '/vendor/profile': typeof VendorProfileRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/join': typeof JoinRouteWithChildren
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
+  '/profile': typeof ProfileRoute
   '/join/vendor': typeof JoinVendorRoute
   '/vendor/dashboard': typeof VendorDashboardRoute
   '/vendor/profile': typeof VendorProfileRoute
@@ -121,6 +129,7 @@ export interface FileRoutesById {
   '/join': typeof JoinRouteWithChildren
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
+  '/profile': typeof ProfileRoute
   '/join/vendor': typeof JoinVendorRoute
   '/vendor/dashboard': typeof VendorDashboardRoute
   '/vendor/profile': typeof VendorProfileRoute
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/login'
     | '/messages'
+    | '/profile'
     | '/join/vendor'
     | '/vendor/dashboard'
     | '/vendor/profile'
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/login'
     | '/messages'
+    | '/profile'
     | '/join/vendor'
     | '/vendor/dashboard'
     | '/vendor/profile'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/login'
     | '/messages'
+    | '/profile'
     | '/join/vendor'
     | '/vendor/dashboard'
     | '/vendor/profile'
@@ -180,6 +192,7 @@ export interface RootRouteChildren {
   JoinRoute: typeof JoinRouteWithChildren
   LoginRoute: typeof LoginRoute
   MessagesRoute: typeof MessagesRoute
+  ProfileRoute: typeof ProfileRoute
   VendorDashboardRoute: typeof VendorDashboardRoute
   VendorProfileRoute: typeof VendorProfileRoute
   VendorsVendorIdRoute: typeof VendorsVendorIdRoute
@@ -243,6 +256,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MessagesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/join/vendor': {
       id: '/join/vendor'
       path: '/vendor'
@@ -293,6 +313,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinRoute: JoinRouteWithChildren,
   LoginRoute: LoginRoute,
   MessagesRoute: MessagesRoute,
+  ProfileRoute: ProfileRoute,
   VendorDashboardRoute: VendorDashboardRoute,
   VendorProfileRoute: VendorProfileRoute,
   VendorsVendorIdRoute: VendorsVendorIdRoute,
