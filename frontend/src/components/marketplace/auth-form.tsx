@@ -119,7 +119,8 @@ export function AuthExperience({
             <p className="mt-2 text-sm leading-6 text-muted-foreground">{registering ? "Create your account and find your place in the celebration." : "Sign in to pick up where you left off."}</p>
           </div>
 
-          <div className="mb-6 grid grid-cols-2 gap-1 rounded-md border border-border bg-muted/60 p-1">
+          {registering && (
+            <div className="mb-6 grid grid-cols-2 gap-1 rounded-md border border-border bg-muted/60 p-1">
             <Button
               type="button"
               variant="ghost"
@@ -146,7 +147,8 @@ export function AuthExperience({
             >
               I’m a vendor
             </Button>
-          </div>
+            </div>
+          )}
 
           <form className="space-y-4" onSubmit={submitForm}>
             {registering && (
