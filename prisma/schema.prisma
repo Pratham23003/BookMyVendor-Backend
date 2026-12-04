@@ -95,6 +95,22 @@ enum EnquiryStatus {
   CANCELLED
 }
 
+enum CancellationPolicyType {
+  FLEXIBLE
+  MODERATE
+  STRICT
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  WITHDRAWN
+  SUPERSEDED
+}
+
 model User {
   id            String        @id
   name          String
@@ -119,6 +135,8 @@ model User {
   consumerConversations Conversation[]         @relation("ConsumerConversations")
   sentMessages          Message[]              @relation("SentMessages")
   conversationReadStates ConversationReadState[]
+  consumerQuotations    Quotation[]            @relation("ConsumerQuotations")
+  quotationChanges      QuotationStatusHistory[] @relation("QuotationStatusChanger")
 
   @@map("user")
 }
@@ -222,6 +240,7 @@ model Vendor {
   savedByUsers  SavedVendor[]
   enquiries     Enquiry[]            @relation("VendorEnquiries")
   conversations Conversation[]       @relation("VendorConversations")
+  quotations    Quotation[]          @relation("VendorQuotations")
 
   @@index([city, state])
   @@index([verificationStatus, isPublished, operationalStatus])
@@ -259,6 +278,7 @@ model Service {
   vendor   Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   enquiries Enquiry[]
+  quotations Quotation[]
 
   @@index([vendorId])
   @@index([categoryId])
@@ -475,6 +495,7 @@ model Enquiry {
   vendor   Vendor   @relation("VendorEnquiries", fields: [vendorId], references: [id], onDelete: Restrict)
   service  Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   conversation Conversation?
+  quotations   Quotation[]
 
   @@index([consumerId, createdAt])
   @@index([vendorId, status, createdAt])
@@ -533,4 +554,91 @@ model ConversationReadState {
   @@unique([conversationId, userId])
   @@index([userId])
   @@map("conversation_read_state")
+}
+
+model Quotation {
+  id                    String                 @id @default(uuid(7))
+  enquiryId             String
+  vendorId              String
+  consumerId            String
+  serviceId             String?
+  parentQuotationId     String?
+  rootQuotationId       String?
+  revisionNumber        Int                    @default(1)
+  title                 String
+  serviceRequirements   String
+  eventStartAt          DateTime
+  eventEndAt            DateTime?
+  eventLocation         String
+  eventCity             String
+  eventState            String
+  subtotalMinor         Int
+  discountMinor         Int                    @default(0)
+  totalAmountMinor      Int
+  currency              String                 @default("INR")
+  requiredAdvanceMinor  Int
+  remainingBalanceMinor Int
+  cancellationPolicy    CancellationPolicyType
+  termsAndConditions    String?
+  validityHours         Int                    @default(48)
+  expiresAt             DateTime?
+  status                QuotationStatus        @default(DRAFT)
+  sentAt                DateTime?
+  acceptedAt            DateTime?
+  rejectedAt            DateTime?
+  withdrawnAt           DateTime?
+  expiredAt             DateTime?
+  supersededAt          DateTime?
+  rejectionReason       String?
+  withdrawalReason      String?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  enquiry         Enquiry                  @relation(fields: [enquiryId], references: [id], onDelete: Restrict)
+  vendor          Vendor                   @relation("VendorQuotations", fields: [vendorId], references: [id], onDelete: Restrict)
+  consumer        User                     @relation("ConsumerQuotations", fields: [consumerId], references: [id], onDelete: Restrict)
+  service         Service?                 @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  parentQuotation Quotation?               @relation("QuotationRevision", fields: [parentQuotationId], references: [id], onDelete: SetNull)
+  revisions       Quotation[]              @relation("QuotationRevision")
+  items           QuotationItem[]
+  statusHistory   QuotationStatusHistory[]
+
+  @@unique([enquiryId, revisionNumber])
+  @@index([enquiryId, status])
+  @@index([vendorId, status, createdAt])
+  @@index([consumerId, status, createdAt])
+  @@index([status, expiresAt])
+  @@map("quotation")
+}
+
+model QuotationItem {
+  id             String  @id @default(uuid(7))
+  quotationId    String
+  title          String
+  description    String?
+  quantity       Int
+  unitPriceMinor Int
+  lineTotalMinor Int
+  displayOrder   Int     @default(0)
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId, displayOrder])
+  @@map("quotation_item")
+}
+
+model QuotationStatusHistory {
+  id          String           @id @default(uuid(7))
+  quotationId String
+  fromStatus  QuotationStatus?
+  toStatus    QuotationStatus
+  changedById String
+  reason      String?
+  createdAt   DateTime         @default(now())
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  changedBy User      @relation("QuotationStatusChanger", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([quotationId, createdAt])
+  @@map("quotation_status_history")
 }

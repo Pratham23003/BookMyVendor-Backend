@@ -107,3 +107,32 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/phase5_2.integration.test.ts`:** 2 live integration tests (REST participant auth, concurrent idempotent `clientMessageId`, unread count + `/read`, Socket.IO auth & untrusted origin rejection, room join denial, real-time `message:new` broadcast, `afterId` recovery, suspended vendor restriction preserving historical reads, Swagger spec).
 - **`tests/phase5_1.integration.test.ts`:** Updated teardown to remove auto-created `Conversation` rows before `Enquiry` cleanup.
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**18 / 18 Passed**).
+
+---
+
+## Phase 6.1 — Customized Quotations
+- **Branch:** `feat/phase-6.1-quotations` (branched from `feat/phase-5.2-messaging`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `CancellationPolicyType` (`FLEXIBLE`, `MODERATE`, `STRICT`), `QuotationStatus` (`DRAFT`, `SENT`, `ACCEPTED`, `REJECTED`, `EXPIRED`, `WITHDRAWN`, `SUPERSEDED`), `Quotation`, `QuotationItem`, and `QuotationStatusHistory`.
+- **`prisma/migrations/20261204124646_add_quotations/migration.sql`:** Applied to Neon DB with financial `CHECK` constraints (`subtotalMinor`, `discountMinor`, `totalAmountMinor`, `requiredAdvanceMinor`, `remainingBalanceMinor`, `validityHours`, `quotation_item` math) and partial unique index `quotation_one_accepted_per_enquiry_idx`.
+
+### 2. New & Updated Source Files
+- **`src/modules/quotations/`:**
+  - `quotations.pricing.ts`: Server-side totals & expiry clamping (`min(sentAt + validityHours, eventStartAt)`).
+  - `quotations.validator.ts`, `quotations.repository.ts`, `quotations.service.ts`, `quotations.controller.ts`, `quotations.routes.ts`: Implemented and documented:
+    - `POST /api/v1/enquiries/:enquiryId/quotations`
+    - `GET /api/v1/quotations/me`
+    - `GET /api/v1/quotations/:quotationId`
+    - `PATCH /api/v1/quotations/:quotationId` (`DRAFT` only)
+    - `POST /api/v1/quotations/:quotationId/send`
+    - `POST /api/v1/quotations/:quotationId/revise` (marks active `SENT` parent as `SUPERSEDED`)
+    - `POST /api/v1/quotations/:quotationId/accept` (serialized with `SELECT ... FOR UPDATE` on `enquiry`)
+    - `POST /api/v1/quotations/:quotationId/reject`
+    - `POST /api/v1/quotations/:quotationId/withdraw`
+- **`src/modules/enquiries/enquiries.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Wired routes, Swagger `Quotations` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/quotations.unit.test.ts`:** 3 unit tests (server-side pricing math, invalid discount/advance/quantity rejection, expiry clamping).
+- **`tests/phase6_1.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (backend-computed totals ignoring client spoofs, authorization, immutable sent terms, revision chain, automatic expiry, concurrent accept vs withdraw race, Swagger spec).
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**23 / 23 Passed**).

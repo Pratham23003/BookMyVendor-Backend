@@ -10,6 +10,7 @@ import { enquiriesRouter } from '../modules/enquiries/enquiries.routes.js';
 import { adminVendorsRouter } from '../modules/enforcement/enforcement.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { messagingRouter } from '../modules/messaging/messaging.routes.js';
+import { quotationsRouter } from '../modules/quotations/quotations.routes.js';
 import { savedVendorsRouter } from '../modules/saved-vendors/saved-vendors.routes.js';
 import { vendorsRouter } from '../modules/vendors/vendors.routes.js';
 import {
@@ -33,5 +34,6 @@ apiV1Router.use('/vendors', discoveryRouter);
 apiV1Router.use('/users', savedVendorsRouter);
 apiV1Router.use('/enquiries', enquiriesRouter);
 apiV1Router.use('/conversations', messagingRouter);
+apiV1Router.use('/quotations', quotationsRouter);
 
 export { apiV1Router };

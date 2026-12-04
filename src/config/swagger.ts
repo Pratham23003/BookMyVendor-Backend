@@ -60,6 +60,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Persistent consumer-vendor conversations, REST history, and Socket.IO real-time messaging',
       },
       {
+        name: 'Quotations',
+        description: 'Customized vendor quotations, revisions, expiry, and consumer acceptance/rejection',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

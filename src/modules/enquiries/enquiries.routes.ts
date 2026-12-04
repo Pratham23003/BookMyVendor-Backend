@@ -4,6 +4,8 @@ import { Role } from '../../generated/prisma/enums.js';
 import { requireAuth, requireRoles } from '../../middlewares/auth.middleware.js';
 import { validateRequest } from '../../middlewares/validate.middleware.js';
 import { getConversationByEnquiry } from '../messaging/messaging.controller.js';
+import { createQuotationForEnquiry } from '../quotations/quotations.controller.js';
+import { createQuotationSchema } from '../quotations/quotations.validator.js';
 import {
   cancelEnquiry,
   closeEnquiry,
@@ -146,6 +148,39 @@ enquiriesRouter.get(
   requireAuth,
   validateRequest({ params: enquiryIdParamSchema }),
   getConversationByEnquiry
+);
+
+/**
+ * @openapi
+ * /enquiries/{enquiryId}/quotations:
+ *   post:
+ *     tags:
+ *       - Quotations
+ *     summary: Vendor creates a customized quotation draft for an enquiry
+ *     parameters:
+ *       - in: path
+ *         name: enquiryId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       201:
+ *         description: Quotation draft created successfully
+ *       400:
+ *         description: Validation failed
+ *       403:
+ *         description: VENDOR role and target ownership required
+ *       409:
+ *         description: Enquiry closed or already has accepted quotation
+ */
+enquiriesRouter.post(
+  '/:enquiryId/quotations',
+  requireAuth,
+  requireRoles(Role.VENDOR),
+  validateRequest({
+    params: enquiryIdParamSchema,
+    body: createQuotationSchema,
+  }),
+  createQuotationForEnquiry
 );
 
 /**
