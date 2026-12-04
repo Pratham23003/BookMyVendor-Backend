@@ -164,12 +164,29 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 
 ---
 
+### Phase 8.5 — Dashboard APIs (Consumer, Vendor, Admin)
+- **Objective:** Role-gated aggregation endpoints (`GET /api/v1/dashboards/consumer`, `/vendor`, `/admin`) with profile completeness, active restrictions, earnings summary, payment obligations, trust & safety counts, and verification storage stats.
+- **Dependencies:** Phase 4–8.4
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`tests/dashboards.unit.test.ts` + `tests/phase8_5.integration.test.ts`, 4/4 passing)
+- **Migration Status:** None required
+- **Known Blockers:** None
+- **Relevant Files:** `src/modules/dashboards/*`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/dashboards.unit.test.ts`, `tests/phase8_5.integration.test.ts`
+
+### Phase 9 — Security Hardening, Full Regression & Production Readiness
+- **Objective:** Full regression run across Phases 4–8.5 (`57/57` passing across `26` suites), Swagger docs, `docs/FrontendIntegration.md`, and `docs/ProductionReadiness.md`.
+- **Dependencies:** Phase 4–8.5
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — `57/57` passing across `26` suites; `prisma:validate`, `typecheck`, `build` passing)
+- **Migration Status:** N/A
+- **Known Blockers:** Production external providers/policies listed in `docs/ProductionReadiness.md`
+- **Relevant Files:** `docs/FrontendIntegration.md`, `docs/ProductionReadiness.md`, `TASKS.md`, `progress.md`
+
+---
+
 ## Remaining Phases
 
-| Phase | Objective | Dependencies | Implementation | Testing | Migration |
-|---|---|---|---|---|---|
-| Phase 8.5 | Dashboard APIs (Consumer, Vendor, Admin) | Phase 4–8.4 | `NOT_STARTED` | `NOT_STARTED` | Pending |
-| Phase 9 | Security Hardening, E2E & Production Readiness | Phase 4–8.5 | `NOT_STARTED` | `NOT_STARTED` | N/A |
+All planned V1 backend development phases (Phases 1 through 9) are `VERIFIED` for development/staging. Production deployment remains gated on the owner decisions and live integrations in `docs/ProductionReadiness.md`.
 
 ---
 

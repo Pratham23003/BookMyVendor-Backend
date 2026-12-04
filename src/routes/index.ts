@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { adminAuditRouter } from '../modules/audit/audit.routes.js';
 import { authRouter } from '../modules/auth/auth.routes.js';
 import { bookingsRouter } from '../modules/bookings/bookings.routes.js';
+import { dashboardsRouter } from '../modules/dashboards/dashboards.routes.js';
 import {
   adminCategoriesRouter,
   categoriesRouter,
@@ -78,6 +79,7 @@ apiV1Router.use('/reviews', reviewsRouter);
 apiV1Router.use('/reports', reportsRouter);
 apiV1Router.use('/disputes', disputesRouter);
 apiV1Router.use('/notifications', notificationsRouter);
+apiV1Router.use('/dashboards', dashboardsRouter);
 apiV1Router.use('/admin/notifications', adminNotificationsRouter);
 apiV1Router.use('/admin/reviews', adminReviewsRouter);
 apiV1Router.use('/admin/reports', adminReportsRouter);

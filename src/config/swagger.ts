@@ -96,6 +96,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'In-app & email notifications, real-time unread tracking, channel preferences, and admin announcements',
       },
       {
+        name: 'Dashboards',
+        description: 'Role-gated consumer, vendor, and admin dashboard aggregations',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },
