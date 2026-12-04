@@ -120,12 +120,14 @@ export function SiteHeader() {
             </div>
           ) : user ? (
             <>
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/vendor/dashboard">Studio</Link>
-              </Button>
+              {user.role?.toUpperCase() === "VENDOR" && (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link to="/vendor/dashboard">Studio</Link>
+                </Button>
+              )}
               <div className="group relative">
                 <Link
-                  to={user.role === "VENDOR" ? "/vendor/profile" : "/profile"}
+                  to={user.role?.toUpperCase() === "VENDOR" ? "/vendor/profile" : "/profile"}
                   title={user.name}
                   aria-label={`Signed in as ${user.name}`}
                   className="flex size-9 items-center justify-center rounded-full border border-border bg-secondary text-sm font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
@@ -179,15 +181,42 @@ export function SiteHeader() {
               <Link to={item.to}>{item.label}</Link>
             </Button>
           ))}
-          <Button variant="ghost" className="justify-start" asChild>
-            <Link to="/join/vendor">Become a vendor</Link>
-          </Button>
-          <Button variant="ghost" className="justify-start" asChild>
-            <Link to="/login">Log in</Link>
-          </Button>
-          <Button className="mt-2" asChild>
-            <Link to="/join">Get started <ArrowRight /></Link>
-          </Button>
+          {user ? (
+            <>
+              {user.role?.toUpperCase() === "VENDOR" && (
+                <Button variant="ghost" className="justify-start" asChild onClick={() => setMenuOpen(false)}>
+                  <Link to="/vendor/dashboard">Studio</Link>
+                </Button>
+              )}
+              <Button variant="ghost" className="justify-start" asChild onClick={() => setMenuOpen(false)}>
+                <Link to={user.role?.toUpperCase() === "VENDOR" ? "/vendor/profile" : "/profile"}>
+                  Profile
+                </Link>
+              </Button>
+              <Button
+                variant="ghost"
+                className="justify-start"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void logout();
+                }}
+              >
+                Sign out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" className="justify-start" asChild>
+                <Link to="/join/vendor">Become a vendor</Link>
+              </Button>
+              <Button variant="ghost" className="justify-start" asChild>
+                <Link to="/login">Log in</Link>
+              </Button>
+              <Button className="mt-2" asChild>
+                <Link to="/join">Get started <ArrowRight /></Link>
+              </Button>
+            </>
+          )}
         </nav>
       )}
     </header>

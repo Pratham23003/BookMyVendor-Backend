@@ -3,8 +3,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ArrowLeft, BadgeCheck, BriefcaseBusiness, Clock3, Globe2, MapPin, MessageCircle, ShieldCheck, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/marketplace/shared";
+import { useSession } from "@/hooks/use-session";
+import { marketplaceApi } from "@/lib/marketplace-api";
 import { formatRupees } from "@/lib/marketplace-data";
-import profileCover from "@/assets/vendor-photography.jpg";
 
 export const Route = createFileRoute("/vendor/profile")({
   head: () => ({ meta: [{ title: "Profile preview | BookMyVendor" }, { name: "description", content: "Preview your vendor profile as clients will see it." }] }),
@@ -19,23 +20,58 @@ type ProfileData = {
 const key = "bookmyvendor-vendor-setup-preview";
 
 function VendorProfilePreview() {
+  const { user } = useSession();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(key);
       if (raw) setProfile(JSON.parse(raw) as ProfileData);
-    } catch { setProfile(null); }
-  }, []);
-  const displayName = profile?.business || "Your business name";
+    } catch {
+      setProfile(null);
+    }
+    void marketplaceApi
+      .getMyVendorProfile()
+      .then((res) => {
+        const v = res?.vendor;
+        if (!v) return;
+        setProfile((prev) => ({
+          owner: prev?.owner || user?.name || "",
+          business: prev?.business || v.businessName || "",
+          email: prev?.email || v.contactEmail || user?.email || "",
+          phone: prev?.phone || v.phoneNumber || "",
+          category: prev?.category || "Event Services",
+          city: prev?.city || v.city || "",
+          serviceArea: prev?.serviceArea || v.addressLine || "",
+          about: prev?.about || v.description || "",
+          planName: prev?.planName || "",
+          planPrice: prev?.planPrice || "",
+          planDetails: prev?.planDetails || "",
+          priceBasis: prev?.priceBasis || "",
+          availability: prev?.availability || "",
+          responseTime: prev?.responseTime || "",
+          accepting: prev?.accepting ?? true,
+          portfolio: prev?.portfolio ?? [],
+          published: prev?.published ?? true,
+        }));
+      })
+      .catch(() => undefined);
+  }, [user?.email, user?.name]);
+  const displayName = profile?.business || user?.name || "Your business name";
   const price = Number(profile?.planPrice ?? 0);
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-card px-5"><div className="mx-auto flex h-[68px] max-w-[1320px] items-center justify-between"><BrandMark /><a href="/" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Go to Home Page</a></div></header>
       <main className="mx-auto max-w-[1320px] px-5 py-7 sm:px-8 lg:px-12 lg:py-10">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Client view</p><h1 className="mt-1 font-serif text-3xl sm:text-4xl">Your profile preview</h1></div><span className="inline-flex items-center gap-2 border border-border bg-card px-3 py-2 text-xs text-muted-foreground"><Globe2 className="size-4" />{profile?.published ? "Published in this preview" : "Draft preview · only you can see this"}</span></div>
-        <section className="relative flex min-h-[230px] items-end overflow-hidden bg-secondary sm:min-h-[330px]">
-          <img src={profileCover} alt="Event work portfolio cover preview" className="absolute inset-0 size-full object-cover" /><div className="absolute inset-0 bg-secondary/60" />
-          <div className="relative z-10 flex w-full items-end justify-between gap-5 p-6 text-primary-foreground sm:p-9"><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-primary-foreground/75">{profile?.category || "Service category"}</p><h2 className="mt-2 font-serif text-3xl sm:text-5xl">{displayName}</h2><p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-primary-foreground/85"><MapPin className="size-4" />{profile?.city || "Your base city"}{profile?.serviceArea ? ` · serving ${profile.serviceArea}` : ""}</p></div><div className="hidden size-16 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/15 text-2xl font-semibold sm:flex">{displayName.charAt(0)}</div></div>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Vendor view</p><h1 className="mt-1 font-serif text-3xl sm:text-4xl">Your profile preview</h1></div><span className="inline-flex items-center gap-2 border border-border bg-card px-3 py-2 text-xs text-muted-foreground"><Globe2 className="size-4" />{profile?.published ? "Published in this preview" : "Draft preview · only you can see this"}</span></div>
+        <section className="border border-border bg-card p-6 sm:p-8">
+          <div className="flex items-center justify-between gap-5">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-primary">{profile?.category || "Service category"}</p>
+              <h2 className="mt-1.5 font-serif text-3xl font-medium text-foreground sm:text-4xl">{displayName}</h2>
+              <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><MapPin className="size-3.5 text-primary" />{profile?.city || "Your base city"}{profile?.serviceArea ? ` · serving ${profile.serviceArea}` : ""}</p>
+            </div>
+            <div className="flex size-16 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-serif text-xl font-semibold text-secondary-foreground">{displayName.charAt(0).toUpperCase()}</div>
+          </div>
         </section>
         <div className="mt-7 grid gap-9 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">

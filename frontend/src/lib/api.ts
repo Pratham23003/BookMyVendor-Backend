@@ -54,15 +54,29 @@ export async function getSession(): Promise<SessionPayload> {
     const data = await apiFetch<SessionPayload>("/api/auth/get-session");
     if (!data || !data.user) return null;
     try {
-      const me = await apiFetch<{ data?: { roles?: string[]; role?: string } }>("/api/v1/auth/me");
-      const roles = me?.data?.roles;
+      const me = await apiFetch<{
+        data?: {
+          roles?: string[];
+          role?: string;
+          vendorProfile?: unknown;
+          user?: { roles?: string[]; role?: string; vendorProfile?: unknown };
+        };
+        roles?: string[];
+        role?: string;
+        vendorProfile?: unknown;
+      }>("/api/v1/auth/me");
+      const payload = me?.data?.user ?? me?.data ?? me;
+      const roles = Array.isArray(payload?.roles)
+        ? payload.roles.map((r) => String(r).toUpperCase())
+        : [];
+      const rawRole = payload?.role ? String(payload.role).toUpperCase() : undefined;
+      const existingRole = data.user.role ? String(data.user.role).toUpperCase() : undefined;
       const resolvedRole =
-        me?.data?.role ??
-        (Array.isArray(roles) && roles.includes("VENDOR")
+        rawRole === "VENDOR" || roles.includes("VENDOR") || Boolean(payload?.vendorProfile) || existingRole === "VENDOR"
           ? "VENDOR"
-          : Array.isArray(roles) && roles.includes("ADMIN")
+          : rawRole === "ADMIN" || roles.includes("ADMIN") || existingRole === "ADMIN"
             ? "ADMIN"
-            : "CONSUMER");
+            : "CONSUMER";
       return {
         ...data,
         user: { ...data.user, role: resolvedRole },
@@ -121,22 +135,28 @@ export async function onboardVendor(payload: {
   contactEmail?: string;
   phoneNumber?: string;
   addressLine?: string;
-  city: string;
+  city?: string;
   state?: string;
   postalCode?: string;
+  country?: string;
   gstin?: string;
 }) {
+  const businessName = payload.businessName.trim();
+  const city = payload.city?.trim() || "Mumbai";
   return apiFetch("/api/v1/vendors/onboard", {
     method: "POST",
     body: JSON.stringify({
-      businessName: payload.businessName,
-      description: payload.description || `${payload.businessName} event services`,
-      contactEmail: payload.contactEmail || "vendor@bookmyvendor.local",
-      phoneNumber: payload.phoneNumber || "9999999999",
-      addressLine: payload.addressLine || "Main Street",
-      city: payload.city,
-      state: payload.state || "Maharashtra",
-      postalCode: payload.postalCode || "400001",
+      businessName,
+      description:
+        payload.description?.trim() ||
+        `${businessName} — professional event services available on BookMyVendor.`,
+      contactEmail: payload.contactEmail?.trim() || "vendor@bookmyvendor.com",
+      phoneNumber: payload.phoneNumber?.trim() || "+91 98765 43210",
+      addressLine: payload.addressLine?.trim() || `${city} service area`,
+      city,
+      state: payload.state?.trim() || "Maharashtra",
+      postalCode: payload.postalCode?.trim() || "400001",
+      country: payload.country?.trim() || "India",
       ...(payload.gstin ? { gstin: payload.gstin } : {}),
     }),
   });
