@@ -8,7 +8,10 @@ import {
   PaymentTransactionStatus,
   RefundStatus,
 } from '../../generated/prisma/enums.js';
-import { paymentProviderService } from '../../integrations/payment-provider.service.js';
+import {
+  paymentProviderService,
+  verifyRazorpayCheckoutSignature,
+} from '../../integrations/payment-provider.service.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { bookingsRepository } from '../bookings/bookings.repository.js';
 import { refundsRepository } from '../refunds/refunds.repository.js';
@@ -19,6 +22,7 @@ import type {
   InitiateAdvancePaymentInput,
   InitiateBalancePaymentInput,
   PaymentWebhookPayload,
+  VerifyRazorpayCheckoutInput,
 } from './payments.validator.js';
 
 function sanitizePayment<
@@ -987,6 +991,180 @@ export const paymentsService = {
 
       return {
         deduplicated: false,
+        status: 'SUCCEEDED',
+        bookingConfirmed: shouldConfirmBooking,
+        bookingPaymentStatus: nextPaymentStatus,
+      };
+    });
+  },
+
+  async verifyRazorpayCheckout(
+    consumerId: string,
+    input: VerifyRazorpayCheckoutInput
+  ) {
+    const valid = verifyRazorpayCheckoutSignature({
+      orderId: input.razorpayOrderId,
+      paymentId: input.razorpayPaymentId,
+      signature: input.razorpaySignature,
+    });
+    if (!valid) {
+      throw ApiError.unauthorized('Invalid Razorpay payment signature');
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const payment = await paymentsRepository.findByProviderOrderId(
+        input.razorpayOrderId,
+        tx
+      );
+      if (!payment) {
+        throw ApiError.notFound('Payment order not found');
+      }
+      if (payment.consumerId !== consumerId) {
+        throw ApiError.forbidden('You do not have access to this payment');
+      }
+      if (payment.provider !== 'razorpay') {
+        throw ApiError.badRequest('Payment order is not a Razorpay transaction');
+      }
+
+      await bookingsRepository.lockBooking(tx, payment.bookingId);
+      const booking = (await bookingsRepository.findById(
+        payment.bookingId,
+        tx
+      ))!;
+      const now = new Date();
+
+      if (payment.status === PaymentTransactionStatus.SUCCEEDED) {
+        return {
+          alreadySucceeded: true,
+          status: 'SUCCEEDED',
+          bookingConfirmed: false,
+          bookingPaymentStatus: booking.paymentStatus,
+        };
+      }
+
+      await bookingsRepository.expireIfDue(booking, now, tx);
+      const latestBooking = (await bookingsRepository.findById(
+        booking.id,
+        tx
+      ))!;
+
+      const isLateOrIneligible =
+        latestBooking.status === BookingStatus.EXPIRED ||
+        latestBooking.status === BookingStatus.CANCELLED ||
+        latestBooking.status === BookingStatus.REJECTED;
+
+      if (isLateOrIneligible) {
+        const nextPaidAmount =
+          latestBooking.paidAmountMinor + payment.amountMinor;
+        const nextPaymentStatus = computeAggregatePaymentStatus(
+          nextPaidAmount,
+          latestBooking.totalAmountMinor,
+          latestBooking.refundedAmountMinor
+        );
+
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: PaymentTransactionStatus.SUCCEEDED,
+            providerPaymentId: input.razorpayPaymentId,
+            succeededAt: now,
+          },
+        });
+
+        await tx.booking.update({
+          where: { id: latestBooking.id },
+          data: {
+            paidAmountMinor: nextPaidAmount,
+            paymentStatus: nextPaymentStatus,
+          },
+        });
+
+        await tx.paymentReconciliationRecord.create({
+          data: {
+            bookingId: latestBooking.id,
+            paymentId: payment.id,
+            provider: 'razorpay',
+            providerEventId: `checkout:${input.razorpayPaymentId}`,
+            reason: 'LATE_PAYMENT_AFTER_BOOKING_EXPIRY',
+            amountMinor: payment.amountMinor,
+            currency: payment.currency,
+            status: 'REFUND_REQUIRED',
+            metadata: { bookingStatus: latestBooking.status },
+          },
+        });
+
+        return {
+          alreadySucceeded: false,
+          reconciled: true,
+          reason: 'LATE_PAYMENT_AFTER_BOOKING_EXPIRY',
+        };
+      }
+
+      const nextPaidAmount = latestBooking.paidAmountMinor + payment.amountMinor;
+      const nextPaymentStatus = computeAggregatePaymentStatus(
+        nextPaidAmount,
+        latestBooking.totalAmountMinor,
+        latestBooking.refundedAmountMinor
+      );
+      const shouldConfirmBooking =
+        payment.purpose === PaymentPurpose.ADVANCE &&
+        latestBooking.status === BookingStatus.AWAITING_PAYMENT;
+
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: {
+          status: PaymentTransactionStatus.SUCCEEDED,
+          providerPaymentId: input.razorpayPaymentId,
+          succeededAt: now,
+        },
+      });
+
+      await tx.paymentAttempt.create({
+        data: {
+          paymentId: payment.id,
+          provider: 'razorpay',
+          providerOrderId: input.razorpayOrderId,
+          status: PaymentTransactionStatus.SUCCEEDED,
+          responsePayload: {
+            razorpayOrderId: input.razorpayOrderId,
+            razorpayPaymentId: input.razorpayPaymentId,
+          },
+        },
+      });
+
+      await tx.booking.update({
+        where: { id: latestBooking.id },
+        data: {
+          paidAmountMinor: nextPaidAmount,
+          paymentStatus: nextPaymentStatus,
+          ...(shouldConfirmBooking
+            ? {
+                status: BookingStatus.CONFIRMED,
+                confirmedAt: now,
+              }
+            : {}),
+        },
+      });
+
+      if (shouldConfirmBooking) {
+        await tx.bookingStatusHistory.create({
+          data: {
+            bookingId: latestBooking.id,
+            fromStatus: BookingStatus.AWAITING_PAYMENT,
+            toStatus: BookingStatus.CONFIRMED,
+            changedById: consumerId,
+            reason: 'Initial advance payment verified via Razorpay Checkout',
+            metadata: {
+              paymentId: payment.id,
+              providerOrderId: input.razorpayOrderId,
+              providerPaymentId: input.razorpayPaymentId,
+            },
+          },
+        });
+      }
+
+      return {
+        alreadySucceeded: false,
         status: 'SUCCEEDED',
         bookingConfirmed: shouldConfirmBooking,
         bookingPaymentStatus: nextPaymentStatus,

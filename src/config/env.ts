@@ -93,12 +93,19 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((val) => val === 'true'),
-  SMS_PROVIDER: z.enum(['dev-file', 'disabled']).default('dev-file'),
+  SMS_PROVIDER: z.enum(['dev-file', 'email-fallback', 'disabled']).default('dev-file'),
   MALWARE_SCANNER_MODE: z
     .enum(['synthetic-dev', 'disabled'])
     .default('synthetic-dev'),
-  PAYMENT_PROVIDER: z.enum(['dev-test', 'disabled']).default('dev-test'),
+  PAYMENT_PROVIDER: z
+    .enum(['dev-test', 'razorpay', 'disabled'])
+    .default('dev-test'),
   PAYMENT_WEBHOOK_SECRET: z.string().trim().min(16).optional(),
+  RAZORPAY_KEY_ID: z.string().trim().min(1).optional(),
+  RAZORPAY_KEY_SECRET: z.string().trim().min(1).optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().trim().min(16).optional(),
+  GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
   ENABLE_API_DOCS: z
     .enum(['true', 'false'])
     .default('false')
@@ -170,6 +177,23 @@ const envSchema = z.object({
         code: 'custom',
         path: ['SMTP_PASS'],
         message: 'SMTP_PASS is required when MAIL_PROVIDER=smtp',
+      });
+    }
+  }
+
+  if (data.PAYMENT_PROVIDER === 'razorpay') {
+    if (!data.RAZORPAY_KEY_ID) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RAZORPAY_KEY_ID'],
+        message: 'RAZORPAY_KEY_ID is required when PAYMENT_PROVIDER=razorpay',
+      });
+    }
+    if (!data.RAZORPAY_KEY_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RAZORPAY_KEY_SECRET'],
+        message: 'RAZORPAY_KEY_SECRET is required when PAYMENT_PROVIDER=razorpay',
       });
     }
   }

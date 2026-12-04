@@ -155,9 +155,164 @@ const devTestPaymentProvider: PaymentProviderAdapter = {
   },
 };
 
+export function verifyRazorpayCheckoutSignature(params: {
+  orderId: string;
+  paymentId: string;
+  signature: string;
+}): boolean {
+  const secret = env.RAZORPAY_KEY_SECRET;
+  if (!secret || !params.signature) {
+    return false;
+  }
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(`${params.orderId}|${params.paymentId}`)
+    .digest('hex');
+  const sigBuf = Buffer.from(params.signature, 'utf8');
+  const expBuf = Buffer.from(expected, 'utf8');
+  if (sigBuf.length !== expBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(sigBuf, expBuf);
+}
+
+function getRazorpayAuthHeader(): string {
+  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
+    throw ApiError.serviceUnavailable(
+      'Razorpay credentials are not configured'
+    );
+  }
+  const token = Buffer.from(
+    `${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`
+  ).toString('base64');
+  return `Basic ${token}`;
+}
+
+const razorpayPaymentProvider: PaymentProviderAdapter = {
+  name: 'razorpay',
+
+  async createOrder(
+    input: CreatePaymentOrderInput
+  ): Promise<CreatePaymentOrderResult> {
+    const response = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        Authorization: getRazorpayAuthHeader(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        amount: input.amountMinor,
+        currency: input.currency,
+        receipt: input.bookingReference.slice(0, 40),
+        notes: {
+          paymentId: input.paymentId,
+          bookingReference: input.bookingReference,
+        },
+      }),
+    });
+
+    const data = (await response.json()) as {
+      id?: string;
+      amount?: number;
+      currency?: string;
+      error?: { description?: string };
+    };
+
+    if (!response.ok || !data.id) {
+      throw ApiError.serviceUnavailable(
+        data.error?.description ?? 'Failed to create Razorpay order'
+      );
+    }
+
+    return {
+      provider: this.name,
+      providerOrderId: data.id,
+      clientPayload: {
+        mode: 'razorpay',
+        keyId: env.RAZORPAY_KEY_ID,
+        orderId: data.id,
+        amountMinor: data.amount ?? input.amountMinor,
+        currency: data.currency ?? input.currency,
+        bookingReference: input.bookingReference,
+      },
+    };
+  },
+
+  async createRefund(input: CreateRefundInput): Promise<CreateRefundResult> {
+    const response = await fetch(
+      `https://api.razorpay.com/v1/payments/${encodeURIComponent(input.providerPaymentId)}/refund`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: getRazorpayAuthHeader(),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: input.amountMinor,
+          notes: {
+            refundId: input.refundId,
+            ...(input.reason ? { reason: input.reason } : {}),
+          },
+        }),
+      }
+    );
+
+    const data = (await response.json()) as {
+      id?: string;
+      error?: { description?: string };
+    };
+
+    if (!response.ok || !data.id) {
+      throw ApiError.serviceUnavailable(
+        data.error?.description ?? 'Failed to create Razorpay refund'
+      );
+    }
+
+    return {
+      provider: this.name,
+      providerRefundId: data.id,
+      rawResponse: data as Record<string, unknown>,
+    };
+  },
+
+  async createPayout(_input: CreatePayoutInput): Promise<CreatePayoutResult> {
+    throw ApiError.serviceUnavailable(
+      'Automated Razorpay Route/X payouts require activated payout account configuration'
+    );
+  },
+
+  verifyWebhookSignature(
+    rawPayload: string,
+    signature: string | undefined
+  ): boolean {
+    const secret = env.RAZORPAY_WEBHOOK_SECRET ?? env.PAYMENT_WEBHOOK_SECRET;
+    if (!secret || !signature) {
+      return false;
+    }
+    const expected = crypto
+      .createHmac('sha256', secret)
+      .update(rawPayload)
+      .digest('hex');
+    const sigBuf = Buffer.from(signature, 'utf8');
+    const expBuf = Buffer.from(expected, 'utf8');
+    if (sigBuf.length !== expBuf.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(sigBuf, expBuf);
+  },
+};
+
 export const paymentProviderService = {
   getActiveProvider(): PaymentProviderAdapter {
-    if (env.NODE_ENV === 'production' || env.PAYMENT_PROVIDER === 'disabled') {
+    if (env.PAYMENT_PROVIDER === 'disabled') {
+      throw ApiError.serviceUnavailable(
+        'Payment gateway is not configured for live transactions'
+      );
+    }
+    if (env.PAYMENT_PROVIDER === 'razorpay') {
+      return razorpayPaymentProvider;
+    }
+    if (env.NODE_ENV === 'production') {
       throw ApiError.serviceUnavailable(
         'Payment gateway is not configured for live transactions'
       );
@@ -166,14 +321,22 @@ export const paymentProviderService = {
   },
 
   getProviderByName(providerName: string): PaymentProviderAdapter {
-    if (env.NODE_ENV === 'production' || env.PAYMENT_PROVIDER === 'disabled') {
+    if (env.PAYMENT_PROVIDER === 'disabled') {
       throw ApiError.serviceUnavailable(
         'Payment gateway is not configured for live transactions'
       );
     }
-    if (providerName !== 'dev-test') {
-      throw ApiError.badRequest(`Unsupported payment provider: ${providerName}`);
+    if (providerName === 'razorpay') {
+      return razorpayPaymentProvider;
     }
-    return devTestPaymentProvider;
+    if (providerName === 'dev-test') {
+      if (env.NODE_ENV === 'production') {
+        throw ApiError.serviceUnavailable(
+          'Payment gateway is not configured for live transactions'
+        );
+      }
+      return devTestPaymentProvider;
+    }
+    throw ApiError.badRequest(`Unsupported payment provider: ${providerName}`);
   },
 };
