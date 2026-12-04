@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useSession } from "@/hooks/use-session";
 import brandLogoMark from "@/assets/bookmyvendor-mark.png";
 import { formatRupees, type Vendor } from "@/lib/marketplace-data";
 
@@ -49,6 +50,15 @@ export function SiteHeader() {
   const navRef = useRef<HTMLElement | null>(null);
   const navLinkRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { user, logout } = useSession();
+  const userInitials = user?.name
+    ? user.name
+        .split(" ")
+        .map((part) => part.charAt(0))
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "U";
   const activeNav = navigation.findIndex((item) => item.to === pathname);
   const indicatorNav = hoveredNav ?? activeNav;
 
@@ -103,15 +113,48 @@ export function SiteHeader() {
           />
         </nav>
         <div className="hidden items-center gap-2 md:flex">
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/join/vendor">Become a vendor</Link>
-          </Button>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/login">Log in</Link>
-          </Button>
-          <Button size="sm" className="ml-1 h-10 rounded-full px-5" asChild>
-            <Link to="/join">Get started <ArrowRight className="size-4" /></Link>
-          </Button>
+          {user ? (
+            <>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/vendor/dashboard">Studio</Link>
+              </Button>
+              <div className="group relative">
+                <Link
+                  to="/vendor/profile"
+                  title={user.name}
+                  aria-label={`Signed in as ${user.name}`}
+                  className="flex size-9 items-center justify-center rounded-full border border-border bg-secondary text-sm font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+                >
+                  {user.image ? (
+                    <img src={user.image} alt={user.name} className="size-full rounded-full object-cover" />
+                  ) : (
+                    userInitials
+                  )}
+                </Link>
+                <span
+                  role="tooltip"
+                  className="pointer-events-none absolute right-0 top-full z-50 mt-2 whitespace-nowrap rounded-md bg-foreground px-2.5 py-1 text-xs font-medium text-background opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+                >
+                  {user.name}
+                </span>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => void logout()}>
+                Sign out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/join/vendor">Become a vendor</Link>
+              </Button>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/login">Log in</Link>
+              </Button>
+              <Button size="sm" className="ml-1 h-10 rounded-full px-5" asChild>
+                <Link to="/join">Get started <ArrowRight className="size-4" /></Link>
+              </Button>
+            </>
+          )}
         </div>
         <Button
           className="md:hidden"

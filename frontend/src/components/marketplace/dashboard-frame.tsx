@@ -20,6 +20,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/marketplace/shared";
+import { useSession } from "@/hooks/use-session";
 
 type DashboardRole = "vendor" | "consumer";
 
@@ -53,10 +54,16 @@ export function DashboardFrame({
   children: (activeView: string) => ReactNode;
 }) {
   const [activeView, setActiveView] = useState("Overview");
+  const { user } = useSession();
   const items = role === "vendor" ? vendorItems : consumerItems;
   const roleLabel = role === "vendor" ? "Vendor studio" : "Your celebrations";
-  const accountName = role === "vendor" ? "The Wed Story" : "Ananya Kapoor";
-  const initials = role === "vendor" ? "WS" : "AK";
+  const accountName = user?.name || (role === "vendor" ? "The Wed Story" : "Ananya Kapoor");
+  const initials = accountName
+    .split(" ")
+    .map((part) => part.charAt(0))
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <div className="min-h-screen bg-background">

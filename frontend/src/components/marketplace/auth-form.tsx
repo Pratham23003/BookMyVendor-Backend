@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Flower2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import authCoupleHero from "@/assets/auth-couple-hero.jpg";
+import { onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
 import {
   Select,
   SelectContent,
@@ -24,17 +25,21 @@ export function AuthExperience({
   mode: "register" | "login";
   initialRole: AccountRole;
 }) {
+  const navigate = useNavigate();
   const [role, setRole] = useState<AccountRole>(initialRole);
   const [serviceCategory, setServiceCategory] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState("");
   const registering = mode === "register";
 
-  function submitForm(event: FormEvent<HTMLFormElement>) {
+  async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
 
-    if (registering && formData.get("password") !== formData.get("confirmPassword")) {
+    if (registering && password !== String(formData.get("confirmPassword") ?? "")) {
       setNotice("Those passwords do not match. Please check and try again.");
       return;
     }
@@ -43,7 +48,38 @@ export function AuthExperience({
       return;
     }
 
-    setNotice("This is a frontend preview. Your account is not being created yet.");
+    setSubmitting(true);
+    setNotice("");
+    try {
+      if (registering) {
+        const name = String(formData.get("fullName") ?? "").trim() || "User";
+        await signUpEmail({ name, email, password });
+        if (role === "vendor") {
+          const businessName = String(formData.get("businessName") ?? "").trim() || name;
+          const city = String(formData.get("city") ?? "").trim() || "Mumbai";
+          const gstin = String(formData.get("gstin") ?? "").trim() || undefined;
+          await onboardVendor({ businessName, city, ...(gstin ? { gstin } : {}) });
+        }
+      } else {
+        await signInEmail({ email, password });
+      }
+      void navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/" });
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Authentication failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGoogleAuth() {
+    setSubmitting(true);
+    setNotice("");
+    try {
+      await signInGoogle();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Google sign-in is not configured on the backend yet.");
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -180,8 +216,9 @@ export function AuthExperience({
               </div>
             )}
             {notice && <p role="status" className="border border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">{notice}</p>}
-            <Button type="submit" className="mt-2 h-12 w-full">
-              {registering ? "Create account" : "Sign in"}<ArrowRight className="size-4" />
+            <Button type="submit" disabled={submitting} className="mt-2 h-12 w-full">
+              {submitting ? "Please wait..." : registering ? "Create account" : "Sign in"}
+              <ArrowRight className="size-4" />
             </Button>
           </form>
 
@@ -194,8 +231,9 @@ export function AuthExperience({
           <Button
             type="button"
             variant="outline"
+            disabled={submitting}
             className="h-11 w-full gap-2.5 bg-card"
-            onClick={() => setNotice("Google sign-in is available once connected to your backend OAuth configuration.")}
+            onClick={() => void handleGoogleAuth()}
           >
             <svg viewBox="0 0 24 24" className="size-4 shrink-0" aria-hidden="true">
               <path

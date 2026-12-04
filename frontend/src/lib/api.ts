@@ -1,0 +1,132 @@
+export const API_BASE =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") ||
+  "http://localhost:5000";
+
+export type AuthUser = {
+  id: string;
+  name: string;
+  email: string;
+  image?: string | null;
+  role?: string;
+};
+
+export type SessionPayload = {
+  user: AuthUser;
+  session: { id: string; expiresAt: string };
+} | null;
+
+export async function apiFetch<T = unknown>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers,
+    credentials: "include",
+  });
+
+  const text = await response.text();
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    parsed = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+  } catch {
+    parsed = null;
+  }
+
+  if (!response.ok) {
+    const msg =
+      (parsed?.["message"] as string | undefined) ||
+      (parsed?.["error"] as string | undefined) ||
+      `Request failed (${response.status})`;
+    throw new Error(msg);
+  }
+
+  return parsed as T;
+}
+
+export async function getSession(): Promise<SessionPayload> {
+  try {
+    const data = await apiFetch<SessionPayload>("/api/auth/get-session");
+    return data && data.user ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function signInEmail(payload: { email: string; password: string }) {
+  return apiFetch<{ user: AuthUser }>("/api/auth/sign-in/email", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function signUpEmail(payload: {
+  name: string;
+  email: string;
+  password: string;
+}) {
+  return apiFetch<{ user: AuthUser }>("/api/auth/sign-up/email", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function signInGoogle() {
+  const callbackURL =
+    typeof window !== "undefined" ? `${window.location.origin}/` : "http://localhost:8080/";
+  const data = await apiFetch<{ url?: string; redirect?: boolean }>(
+    "/api/auth/sign-in/social",
+    {
+      method: "POST",
+      body: JSON.stringify({ provider: "google", callbackURL }),
+    },
+  );
+  if (data?.url && typeof window !== "undefined") {
+    window.location.href = data.url;
+  }
+  return data;
+}
+
+export async function signOut() {
+  return apiFetch("/api/auth/sign-out", { method: "POST" });
+}
+
+export async function onboardVendor(payload: {
+  businessName: string;
+  city: string;
+  gstin?: string;
+}) {
+  return apiFetch("/api/v1/vendors/onboard", {
+    method: "POST",
+    body: JSON.stringify({
+      businessName: payload.businessName,
+      city: payload.city,
+      ...(payload.gstin ? { gstin: payload.gstin } : {}),
+    }),
+  });
+}
+
+export async function fetchPublicVendors(params: {
+  q?: string;
+  location?: string;
+  minRating?: number;
+  maxPrice?: number;
+}) {
+  const qs = new URLSearchParams();
+  if (params.q) qs.set("q", params.q);
+  if (params.location) qs.set("city", params.location);
+  if (params.minRating !== undefined) qs.set("minRating", String(params.minRating));
+  if (params.maxPrice !== undefined && params.maxPrice < 200000) {
+    qs.set("maxPrice", String(params.maxPrice * 100));
+  }
+  return apiFetch<{ data?: { vendors?: unknown[] } }>(`/api/v1/vendors?${qs.toString()}`);
+}
+
+export async function fetchVendorDashboard() {
+  return apiFetch<{ data?: Record<string, unknown> }>("/api/v1/dashboards/vendor");
+}

@@ -46,8 +46,8 @@ export const vendors: Vendor[] = [
     description: "Honest, artful photographs that let you feel the day all over again.",
     about:
       "We are a small team of photographers who care about the in-between moments as much as the grand ones. From the first family portrait to the last dance, we document your celebration with warmth, patience and a considered eye.",
-    cover: musicCover,
-    gallery: [musicCover, lightingCover, photographyCover],
+    cover: photographyCover,
+    gallery: [photographyCover, decorCover, cateringCover],
     available: true,
     services: [
       { name: "Wedding day story", price: "From ₹48,000", detail: "One lead photographer, full-day coverage" },
@@ -85,8 +85,8 @@ export const vendors: Vendor[] = [
     description: "Florals and spaces that feel like they were made just for you.",
     about:
       "We design quietly memorable spaces, shaped by your story and the season. Expect considered florals, beautiful textures, and a team that takes care of every last detail on the day.",
-    cover: makeupCover,
-    gallery: [makeupCover, decorCover, photographyCover],
+    cover: decorCover,
+    gallery: [decorCover, photographyCover, cateringCover],
     available: true,
     services: [
       { name: "Ceremony florals", price: "From ₹65,000", detail: "A bespoke ceremony installation" },
