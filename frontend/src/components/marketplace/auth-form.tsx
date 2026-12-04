@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Flower2 } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import authCoupleHero from "@/assets/auth-couple-hero.jpg";
+import { AUTH_QUERY_KEY } from "@/hooks/use-auth";
 import { refreshSession } from "@/hooks/use-session";
 import { onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
 import {
@@ -28,6 +30,7 @@ export function AuthExperience({
   initialRole: AccountRole;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [role, setRole] = useState<AccountRole>(initialRole);
   const [serviceCategory, setServiceCategory] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -84,11 +87,11 @@ export function AuthExperience({
         }
         const msg =
           "Sign up successful! Please verify your email inbox, then sign in.";
-        toast.success(msg, { duration: 4500 });
+        toast.success(msg, { duration: 3500 });
         setNotice(msg);
         window.setTimeout(() => {
           void navigate({ to: "/login" });
-        }, 4500);
+        }, 3500);
         return;
       }
       await signInEmail({ email, password });
@@ -105,6 +108,11 @@ export function AuthExperience({
         /* Ignore pending onboard errors */
       }
       const resolvedUser = await refreshSession();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["vendors", "me"] }),
+      ]);
+      toast.success("Signed in successfully! Welcome back.", { duration: 3500 });
       void navigate({
         to:
           isVendorLogin || resolvedUser?.role?.toUpperCase() === "VENDOR" || role === "vendor"

@@ -4,6 +4,7 @@ import { ArrowRight, Check, MessageCircle, Search, Send, ShieldCheck, Sparkles }
 
 import { Button } from "@/components/ui/button";
 import { SiteFooter, SiteHeader } from "@/components/marketplace/shared";
+import { useSession } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/how-it-works")({
   head: () => ({
@@ -51,6 +52,7 @@ const steps = [
 ];
 
 function HowItWorksPage() {
+  const { user, loading } = useSession();
   const [activeStep, setActiveStep] = useState(0);
 
   useEffect(() => {
@@ -89,9 +91,11 @@ function HowItWorksPage() {
                     <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
                   </Link>
                 </Button>
-                <Button variant="outline" className="h-12 px-6 bg-card" asChild>
-                  <Link to="/join/vendor">Join as a vendor</Link>
-                </Button>
+                {!loading && !user && (
+                  <Button variant="outline" className="h-12 px-6 bg-card" asChild>
+                    <Link to="/join/vendor">Join as a vendor</Link>
+                  </Button>
+                )}
               </div>
             </div>
 

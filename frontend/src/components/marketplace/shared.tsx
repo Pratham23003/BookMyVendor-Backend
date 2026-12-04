@@ -224,6 +224,8 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const { user, loading } = useSession();
+
   return (
     <footer className="border-t border-border bg-background">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 py-8 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
@@ -232,7 +234,9 @@ export function SiteFooter() {
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
           <Link to="/explore" className="transition-colors hover:text-foreground">Explore</Link>
           <Link to="/how-it-works" className="transition-colors hover:text-foreground">How it works</Link>
-          <Link to="/join/vendor" className="transition-colors hover:text-foreground">For vendors</Link>
+          {!loading && !user && (
+            <Link to="/join/vendor" className="transition-colors hover:text-foreground">For vendors</Link>
+          )}
         </div>
       </div>
     </footer>
