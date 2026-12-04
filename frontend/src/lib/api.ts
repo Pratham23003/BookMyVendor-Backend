@@ -65,16 +65,21 @@ export async function getSession(): Promise<SessionPayload> {
         role?: string;
         vendorProfile?: unknown;
       }>("/api/v1/auth/me");
-      const payload = me?.data?.user ?? me?.data ?? me;
-      const roles = Array.isArray(payload?.roles)
-        ? payload.roles.map((r) => String(r).toUpperCase())
-        : [];
-      const rawRole = payload?.role ? String(payload.role).toUpperCase() : undefined;
-      const existingRole = data.user.role ? String(data.user.role).toUpperCase() : undefined;
+      const roles = [
+        ...(Array.isArray(me?.data?.user?.roles) ? me.data.user.roles : []),
+        ...(Array.isArray(me?.data?.roles) ? me.data.roles : []),
+        ...(Array.isArray(me?.roles) ? me.roles : []),
+      ].map((r) => String(r).toUpperCase());
+      const rawRole = String(
+        me?.data?.user?.role ?? me?.data?.role ?? me?.role ?? data.user.role ?? "",
+      ).toUpperCase();
+      const hasVendorProfile = Boolean(
+        me?.data?.user?.vendorProfile ?? me?.data?.vendorProfile ?? me?.vendorProfile,
+      );
       const resolvedRole =
-        rawRole === "VENDOR" || roles.includes("VENDOR") || Boolean(payload?.vendorProfile) || existingRole === "VENDOR"
+        rawRole === "VENDOR" || roles.includes("VENDOR") || hasVendorProfile
           ? "VENDOR"
-          : rawRole === "ADMIN" || roles.includes("ADMIN") || existingRole === "ADMIN"
+          : rawRole === "ADMIN" || roles.includes("ADMIN")
             ? "ADMIN"
             : "CONSUMER";
       return {

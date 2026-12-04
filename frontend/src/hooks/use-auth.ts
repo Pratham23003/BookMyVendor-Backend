@@ -44,8 +44,24 @@ export function useAuth() {
     },
   });
 
+  const rawUser = meQuery.data?.user ?? null;
+  const resolvedRoles = (() => {
+    const fromUser = rawUser?.roles ?? [];
+    const fromTop = meQuery.data?.roles ?? [];
+    const fromSingle = meQuery.data?.role ? [meQuery.data.role] : [];
+    const fromVendorProfile = meQuery.data?.vendorProfile ? ["VENDOR"] : [];
+    const combined = [...fromUser, ...fromTop, ...fromSingle, ...fromVendorProfile]
+      .filter(Boolean)
+      .map((r) => String(r).toUpperCase());
+    return combined.length > 0 ? Array.from(new Set(combined)) : undefined;
+  })();
+
+  const user = rawUser
+    ? { ...rawUser, ...(resolvedRoles ? { roles: resolvedRoles } : {}) }
+    : null;
+
   return {
-    user: meQuery.data?.user ?? null,
+    user,
     session: meQuery.data?.session ?? null,
     isLoading: meQuery.isLoading,
     isAuthenticated: Boolean(meQuery.data?.user),

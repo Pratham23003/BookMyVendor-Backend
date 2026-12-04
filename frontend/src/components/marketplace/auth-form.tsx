@@ -87,11 +87,11 @@ export function AuthExperience({
         }
         const msg =
           "Sign up successful! Please verify your email inbox, then sign in.";
-        toast.success(msg, { duration: 4500 });
+        toast.success(msg, { duration: 3500 });
         setNotice(msg);
         window.setTimeout(() => {
           void navigate({ to: "/login" });
-        }, 4500);
+        }, 3500);
         return;
       }
       await signInEmail({ email, password });
@@ -125,6 +125,11 @@ export function AuthExperience({
       }
       await queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
       const resolvedUser = await refreshSession();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["vendors", "me"] }),
+      ]);
+      toast.success("Signed in successfully! Welcome back.", { duration: 3500 });
       void navigate({
         to: isVendorLogin || resolvedUser?.role?.toUpperCase() === "VENDOR" ? "/vendor/dashboard" : "/",
       });

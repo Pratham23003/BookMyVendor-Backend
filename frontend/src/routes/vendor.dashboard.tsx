@@ -47,7 +47,7 @@ const storageKey = "bookmyvendor-vendor-setup-preview";
 
 function VendorDashboard() {
   const queryClient = useQueryClient();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [form, setForm] = useState<Setup>(blankSetup);
   const [active, setActive] = useState<StepId>("business");
   const [saved, setSaved] = useState(false);
@@ -195,7 +195,19 @@ function VendorDashboard() {
 
   const progressLabel = progress === 100 ? "All set" : `${doneCount} of ${steps.length} sections ready`;
 
-  if (isAuthenticated && user && !user.roles?.includes("VENDOR")) {
+  const hasVendorRole = user?.roles?.some((r) => String(r).toUpperCase() === "VENDOR") ?? false;
+  const hasVendorProfile = Boolean(myVendorQuery.data?.vendor);
+
+  if (authLoading || (isAuthenticated && !hasVendorRole && myVendorQuery.isLoading)) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background px-5 text-center">
+        <Store className="size-8 animate-pulse text-primary" />
+        <p className="mt-3 text-sm text-muted-foreground">Loading Vendor Studio...</p>
+      </div>
+    );
+  }
+
+  if (isAuthenticated && user && !hasVendorRole && !hasVendorProfile) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background px-5 text-center">
         <Store className="size-9 text-primary" />
@@ -205,7 +217,6 @@ function VendorDashboard() {
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button asChild><Link to="/">Go to Home Page</Link></Button>
-          <Button variant="outline" asChild><Link to="/join/vendor">Become a vendor</Link></Button>
         </div>
       </div>
     );

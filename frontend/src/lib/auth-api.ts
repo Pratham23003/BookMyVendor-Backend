@@ -11,6 +11,9 @@ export type AuthUser = {
 
 export type AuthMeResponse = {
   user: AuthUser;
+  roles?: string[];
+  role?: string;
+  vendorProfile?: unknown;
   session: {
     id: string;
     expiresAt: string;

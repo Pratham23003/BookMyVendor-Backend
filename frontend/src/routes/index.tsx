@@ -191,12 +191,14 @@ function HomePage() {
           </div>
         </section>
 
-        <section className="border-y border-border bg-primary px-5 py-12 text-primary-foreground sm:px-8 lg:px-12">
-          <div className="mx-auto flex max-w-[1440px] flex-col gap-6 md:flex-row md:items-center md:justify-between">
-            <div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary-foreground/75">For the people behind the magic</p><h2 className="mt-2 font-serif text-3xl font-medium sm:text-4xl">Your next client is looking for you.</h2></div>
-            <Button variant="secondary" size="lg" className="h-12" asChild><Link to="/join/vendor">Showcase your work <ArrowRight className="size-4" /></Link></Button>
-          </div>
-        </section>
+        {!loading && !user && (
+          <section className="border-y border-border bg-primary px-5 py-12 text-primary-foreground sm:px-8 lg:px-12">
+            <div className="mx-auto flex max-w-[1440px] flex-col gap-6 md:flex-row md:items-center md:justify-between">
+              <div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary-foreground/75">For the people behind the magic</p><h2 className="mt-2 font-serif text-3xl font-medium sm:text-4xl">Your next client is looking for you.</h2></div>
+              <Button variant="secondary" size="lg" className="h-12" asChild><Link to="/join/vendor">Showcase your work <ArrowRight className="size-4" /></Link></Button>
+            </div>
+          </section>
+        )}
         <div className="sr-only"><Quote /></div>
       </main>
       <SiteFooter />
