@@ -8,6 +8,7 @@ import {
   initiateBalancePaymentBodySchema,
   paymentIdParamSchema,
   paymentWebhookPayloadSchema,
+  verifyRazorpayCheckoutBodySchema,
   webhookProviderParamSchema,
 } from './payments.validator.js';
 
@@ -101,6 +102,24 @@ export async function getPaymentById(
   });
 }
 
+export async function verifyRazorpayCheckout(
+  req: Request,
+  res: Response
+): Promise<void> {
+  if (!req.auth) {
+    throw ApiError.unauthorized('Authentication required');
+  }
+  const body = verifyRazorpayCheckoutBodySchema.parse(req.body);
+  const result = await paymentsService.verifyRazorpayCheckout(
+    req.auth.user.id,
+    body
+  );
+  sendSuccess(res, {
+    message: 'Razorpay payment verified successfully',
+    data: result,
+  });
+}
+
 export async function handlePaymentWebhook(
   req: Request,
   res: Response
@@ -108,7 +127,10 @@ export async function handlePaymentWebhook(
   const { provider } = webhookProviderParamSchema.parse(req.params);
   const payload = paymentWebhookPayloadSchema.parse(req.body);
   const rawBody = req.rawBody ?? JSON.stringify(req.body);
-  const signature = req.header('x-payment-signature') ?? undefined;
+  const signature =
+    req.header('x-razorpay-signature') ??
+    req.header('x-payment-signature') ??
+    undefined;
 
   const result = await paymentsService.processWebhook({
     providerName: provider,

@@ -6,6 +6,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { PHONE_OTP_CONFIG } from '../../config/verification.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { sendTransactionalEmail } from '../../utils/email.js';
 import { vendorsService } from '../vendors/vendors.service.js';
 
 const DEV_SMS_LOG_PATH = path.resolve(process.cwd(), 'logs', 'dev-sms.jsonl');
@@ -19,9 +20,28 @@ function hashOtp(otp: string, vendorId: string): string {
 
 async function dispatchSms(
   phoneNumber: string,
+  contactEmail: string,
   otp: string
 ): Promise<void> {
-  if (env.NODE_ENV === 'production' || env.SMS_PROVIDER === 'disabled') {
+  if (env.SMS_PROVIDER === 'disabled') {
+    throw new ApiError(
+      503,
+      'SMS delivery provider is not configured for phone verification'
+    );
+  }
+
+  if (env.SMS_PROVIDER === 'email-fallback') {
+    await sendTransactionalEmail({
+      to: contactEmail,
+      subject: 'Your BookMyVendor verification OTP',
+      text: `Your BookMyVendor verification OTP for ${phoneNumber} is: ${otp}. It expires in ${PHONE_OTP_CONFIG.OTP_EXPIRY_MINUTES} minutes.`,
+      actionUrl: '/vendor/dashboard',
+      purpose: 'notification',
+    });
+    return;
+  }
+
+  if (env.NODE_ENV === 'production') {
     throw new ApiError(
       503,
       'SMS delivery provider is not configured for phone verification'
@@ -91,7 +111,7 @@ export const phoneOtpService = {
       });
     });
 
-    await dispatchSms(vendor.phoneNumber, otp);
+    await dispatchSms(vendor.phoneNumber, vendor.contactEmail, otp);
 
     return {
       phoneNumber: vendor.phoneNumber,
