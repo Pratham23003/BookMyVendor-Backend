@@ -78,6 +78,12 @@ export const paymentWebhookPayloadSchema = z
     }
   });
 
+export const verifyRazorpayCheckoutBodySchema = z.object({
+  razorpayOrderId: z.string().trim().min(5).max(150),
+  razorpayPaymentId: z.string().trim().min(5).max(150),
+  razorpaySignature: z.string().trim().min(10).max(256),
+});
+
 export type InitiateAdvancePaymentInput = z.infer<
   typeof initiateAdvancePaymentBodySchema
 >;
@@ -85,3 +91,6 @@ export type InitiateBalancePaymentInput = z.infer<
   typeof initiateBalancePaymentBodySchema
 >;
 export type PaymentWebhookPayload = z.infer<typeof paymentWebhookPayloadSchema>;
+export type VerifyRazorpayCheckoutInput = z.infer<
+  typeof verifyRazorpayCheckoutBodySchema
+>;

@@ -4,10 +4,12 @@ import { validateRequest } from '../../middlewares/validate.middleware.js';
 import {
   getPaymentById,
   handlePaymentWebhook,
+  verifyRazorpayCheckout,
 } from './payments.controller.js';
 import {
   paymentIdParamSchema,
   paymentWebhookPayloadSchema,
+  verifyRazorpayCheckoutBodySchema,
   webhookProviderParamSchema,
 } from './payments.validator.js';
 
@@ -34,6 +36,13 @@ const paymentWebhooksRouter = Router();
  *       404:
  *         description: Payment not found
  */
+paymentsRouter.post(
+  '/razorpay/verify',
+  requireAuth,
+  validateRequest({ body: verifyRazorpayCheckoutBodySchema }),
+  verifyRazorpayCheckout
+);
+
 paymentsRouter.get(
   '/:paymentId',
   requireAuth,
