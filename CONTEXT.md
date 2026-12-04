@@ -79,3 +79,31 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/enquiries.unit.test.ts`:** 2 unit tests (valid payload + past/invalid date/non-positive budget rejections).
 - **`tests/phase5_1.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (unauth/self-enquiry/restricted-vendor/service-mismatch checks, duplicate prevention, cross-user access blocking, decline/cancel/close transitions, historical access after vendor suspension, Swagger endpoints).
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**14 / 14 Passed** across Phase 4 & 5.1).
+
+---
+
+## Phase 5.2 — Conversations & Messaging (REST + Socket.IO)
+- **Branch:** `feat/phase-5.2-messaging` (branched from `feat/phase-5.1-enquiries`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `Conversation` (`enquiryId` unique), `Message` (`@@unique([conversationId, senderId, clientMessageId])`), and `ConversationReadState` (`@@unique([conversationId, userId])`), plus relations on `User`, `Vendor`, and `Enquiry`.
+- **`prisma/migrations/20261204124027_add_conversations_messaging/migration.sql`:** Applied to Neon DB.
+
+### 2. Dependencies & Source Changes
+- **`package.json` / `package-lock.json`:** Installed `socket.io` and devDependency `socket.io-client`.
+- **`src/middlewares/auth.middleware.ts`:** Extracted `authenticateNodeHeaders(headers)` for shared Better Auth HTTP + Socket.IO session verification.
+- **`src/modules/enquiries/enquiries.repository.ts` & `enquiries.service.ts`:** Auto-creates a `Conversation` atomically when an enquiry is created; added `GET /api/v1/enquiries/:enquiryId/conversation`.
+- **`src/modules/messaging/`:** Implemented validator, repository, service, controller, and Swagger-documented routes:
+  - `GET /api/v1/conversations` (unread counts, latest preview, role filter)
+  - `GET /api/v1/conversations/:conversationId`
+  - `GET /api/v1/conversations/:conversationId/messages` (paginated + `afterId` reconnect recovery)
+  - `POST /api/v1/conversations/:conversationId/messages` (idempotent via `clientMessageId`, transitions `OPEN` -> `IN_DISCUSSION`, rate-limited)
+  - `POST /api/v1/conversations/:conversationId/read`
+- **`src/realtime/socket.ts` & `src/server.ts`:** Mounted Socket.IO with Better Auth cookie auth, `trustedOrigins` validation, participant room authorization, persist-before-broadcast, rate limiting, and clean shutdown (`conversation:join`, `conversation:leave`, `message:send`, `message:new`, `conversation:read`, `typing:start`, `typing:stop`).
+- **`src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Updated routes, Swagger `Messaging` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/messaging.unit.test.ts`:** 2 unit tests (message trimming/validation, oversized/invalid payload rejection).
+- **`tests/phase5_2.integration.test.ts`:** 2 live integration tests (REST participant auth, concurrent idempotent `clientMessageId`, unread count + `/read`, Socket.IO auth & untrusted origin rejection, room join denial, real-time `message:new` broadcast, `afterId` recovery, suspended vendor restriction preserving historical reads, Swagger spec).
+- **`tests/phase5_1.integration.test.ts`:** Updated teardown to remove auto-created `Conversation` rows before `Enquiry` cleanup.
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**18 / 18 Passed**).

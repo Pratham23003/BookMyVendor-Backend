@@ -1,21 +1,20 @@
+import type { IncomingHttpHeaders } from 'node:http';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { NextFunction, Request, Response } from 'express';
 import { auth } from '../config/auth.js';
 import { prisma } from '../config/database.js';
 import { AccountStatus, type Role } from '../generated/prisma/enums.js';
 import { ApiError } from '../utils/ApiError.js';
+import type { AuthenticatedContext } from '../types/express.js';
 
 /**
- * Requires a valid Better Auth database-backed session and an ACTIVE account.
- * Attaches authoritative user details, status, and roles to `req.auth`.
+ * Resolves and validates a Better Auth session + ACTIVE user account from HTTP/WebSocket headers.
  */
-export async function requireAuth(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): Promise<void> {
+export async function authenticateNodeHeaders(
+  headers: IncomingHttpHeaders
+): Promise<AuthenticatedContext> {
   const sessionResult = await auth.api.getSession({
-    headers: fromNodeHeaders(req.headers),
+    headers: fromNodeHeaders(headers),
   });
 
   if (!sessionResult?.session || !sessionResult.user) {
@@ -52,7 +51,7 @@ export async function requireAuth(
     );
   }
 
-  req.auth = {
+  return {
     user: {
       id: user.id,
       name: user.name,
@@ -67,7 +66,18 @@ export async function requireAuth(
       expiresAt: sessionResult.session.expiresAt,
     },
   };
+}
 
+/**
+ * Requires a valid Better Auth database-backed session and an ACTIVE account.
+ * Attaches authoritative user details, status, and roles to `req.auth`.
+ */
+export async function requireAuth(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  req.auth = await authenticateNodeHeaders(req.headers);
   next();
 }
 

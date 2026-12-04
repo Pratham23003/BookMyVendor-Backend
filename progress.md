@@ -138,6 +138,12 @@ All checks below were executed after the final code edits:
    - Implemented `src/modules/enquiries/` (`POST /api/v1/enquiries`, `GET /api/v1/enquiries/me`, `GET /api/v1/enquiries/:enquiryId`, `GET /api/v1/vendors/me/enquiries`, `POST /api/v1/enquiries/:enquiryId/decline`, `POST /api/v1/enquiries/:enquiryId/cancel`, `POST /api/v1/enquiries/:enquiryId/close`).
    - Enforced self-enquiry block, full vendor eligibility + `BOOKING_RESTRICTION` check, active vendor-owned service validation, rate limiting + duplicate active enquiry conflict checks, participant-only access, historical access preservation, and atomic state transitions.
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (14/14 passing across Phase 4 + Phase 5.1 unit & live Neon DB integration tests).
-8. **Remaining Marketplace Phases (Pending — Next: Phase 5.2):**
-   - Phase 5.2: Conversations & Messaging (REST + Socket.IO).
-   - Later phases: Quotations, bookings, payments, commission/settlements, reviews, disputes, notifications, dashboards, and hardening.
+8. **Phase 5.2 — Conversations & Messaging (Completed & Verified):**
+   - Branch: `feat/phase-5.2-messaging` (branched from `feat/phase-5.1-enquiries`). Added `Conversation`, `Message` (`@@unique([conversationId, senderId, clientMessageId])`), and `ConversationReadState` (`@@unique([conversationId, userId])`) via migration `20261204124027_add_conversations_messaging`.
+   - Installed `socket.io` (and `socket.io-client` devDependency), attached Socket.IO to `http.Server` in `src/server.ts` with graceful shutdown, and extracted `authenticateNodeHeaders` in `src/middlewares/auth.middleware.ts`.
+   - Implemented `src/modules/messaging/` (`GET /api/v1/conversations`, `GET /api/v1/conversations/:conversationId`, `GET /api/v1/conversations/:conversationId/messages`, `POST /api/v1/conversations/:conversationId/messages`, `POST /api/v1/conversations/:conversationId/read`, `GET /api/v1/enquiries/:enquiryId/conversation`) and `src/realtime/socket.ts` (`conversation:join`, `conversation:leave`, `message:send`, `message:new`, `conversation:read`, `typing:start`, `typing:stop`).
+   - Enforced Better Auth session + trusted-origin validation on WebSocket handshake, participant authorization, persist-before-broadcast, idempotent `clientMessageId`, reconnect recovery (`afterId`), vendor restriction enforcement while preserving historical reads, and per-user rate limits.
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (18/18 passing across Phases 4, 5.1, and 5.2 unit + live Neon DB & Socket.IO integration tests).
+9. **Remaining Marketplace Phases (Pending — Next: Phase 6.1):**
+   - Phase 6.1: Customized Quotations.
+   - Later phases: Bookings, payments, cancellations/refunds, commission/settlements, reviews, disputes, notifications, dashboards, and hardening.

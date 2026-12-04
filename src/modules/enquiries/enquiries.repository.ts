@@ -138,10 +138,24 @@ export const enquiriesRepository = {
     });
   },
 
-  async create(data: Prisma.EnquiryCreateInput) {
-    return prisma.enquiry.create({
-      data,
-      select: enquiryDetailSelect,
+  async createWithConversation(params: {
+    enquiry: Prisma.EnquiryCreateInput;
+    consumerId: string;
+    vendorId: string;
+  }) {
+    return prisma.$transaction(async (tx) => {
+      const created = await tx.enquiry.create({
+        data: params.enquiry,
+        select: enquiryDetailSelect,
+      });
+      await tx.conversation.create({
+        data: {
+          enquiryId: created.id,
+          consumerId: params.consumerId,
+          vendorId: params.vendorId,
+        },
+      });
+      return created;
     });
   },
 

@@ -1,7 +1,7 @@
 # BookMyVendor Backend — Phase & Task Tracker
 
-**Current Branch:** `feat/phase-5.1-enquiries` (branched from `feat/phase-4-discovery`)  
-**Latest Applied Migration:** `20261204123253_add_consumer_enquiry`
+**Current Branch:** `feat/phase-5.2-messaging` (branched from `feat/phase-5.1-enquiries`)  
+**Latest Applied Migration:** `20261204124027_add_conversations_messaging`
 
 Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
 
@@ -72,13 +72,22 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 - **Known Blockers:** None
 - **Relevant Files:** `prisma/schema.prisma`, `src/modules/enquiries/*`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/enquiries.unit.test.ts`, `tests/phase5_1.integration.test.ts`
 
+### Phase 5.2 — Conversations & Messaging (REST + Socket.IO)
+- **Objective:** Persistent consumer-vendor conversations linked to enquiries, paginated message history with reconnect recovery (`afterId`), idempotent `clientMessageId` deduplication, unread counts, read tracking, and authenticated Socket.IO real-time messaging.
+- **Dependencies:** Phase 5.1
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 18/18 passing across Phases 4, 5.1, and 5.2 including live Socket.IO tests)
+- **Migration Status:** `20261204124027_add_conversations_messaging` (applied)
+- **Known Blockers:** None
+- **Relevant Files:** `prisma/schema.prisma`, `src/middlewares/auth.middleware.ts`, `src/modules/messaging/*`, `src/realtime/socket.ts`, `src/server.ts`, `src/modules/enquiries/*`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/messaging.unit.test.ts`, `tests/phase5_2.integration.test.ts`
+
 ---
 
 ## Remaining Phases
 
 | Phase | Objective | Dependencies | Implementation | Testing | Migration |
 |---|---|---|---|---|---|
-| Phase 5.2 | Conversations & Messaging (REST + Socket.IO) | Phase 5.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 6.1 | Customized Quotations | Phase 5.1, 5.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 6.1 | Customized Quotations | Phase 5.1, 5.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 6.2 | Booking Lifecycle (24h approval, 30m payment) | Phase 6.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 7.1 | Payment Infrastructure (Advance & Balance) | Phase 6.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |

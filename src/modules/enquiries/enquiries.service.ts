@@ -106,22 +106,26 @@ export const enquiriesService = {
       );
     }
 
-    const created = await enquiriesRepository.create({
-      consumer: { connect: { id: consumerId } },
-      vendor: { connect: { id: vendor.id } },
-      ...(input.serviceId
-        ? { service: { connect: { id: input.serviceId } } }
-        : {}),
-      eventType: input.eventType,
-      eventStartAt: input.eventStartAt,
-      eventEndAt: input.eventEndAt ?? null,
-      eventLocation: input.eventLocation,
-      eventCity: input.eventCity,
-      eventState: input.eventState,
-      requirements: input.requirements,
-      budgetMinor: input.budgetMinor ?? null,
-      currency: input.currency,
-      status: EnquiryStatus.OPEN,
+    const created = await enquiriesRepository.createWithConversation({
+      enquiry: {
+        consumer: { connect: { id: consumerId } },
+        vendor: { connect: { id: vendor.id } },
+        ...(input.serviceId
+          ? { service: { connect: { id: input.serviceId } } }
+          : {}),
+        eventType: input.eventType,
+        eventStartAt: input.eventStartAt,
+        eventEndAt: input.eventEndAt ?? null,
+        eventLocation: input.eventLocation,
+        eventCity: input.eventCity,
+        eventState: input.eventState,
+        requirements: input.requirements,
+        budgetMinor: input.budgetMinor ?? null,
+        currency: input.currency,
+        status: EnquiryStatus.OPEN,
+      },
+      consumerId,
+      vendorId: vendor.id,
     });
 
     return sanitizeEnquiry(created);

@@ -56,6 +56,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Consumer enquiries and vendor enquiry lifecycle management',
       },
       {
+        name: 'Messaging',
+        description: 'Persistent consumer-vendor conversations, REST history, and Socket.IO real-time messaging',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

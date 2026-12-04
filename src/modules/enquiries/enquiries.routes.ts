@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { Role } from '../../generated/prisma/enums.js';
 import { requireAuth, requireRoles } from '../../middlewares/auth.middleware.js';
 import { validateRequest } from '../../middlewares/validate.middleware.js';
+import { getConversationByEnquiry } from '../messaging/messaging.controller.js';
 import {
   cancelEnquiry,
   closeEnquiry,
@@ -118,6 +119,33 @@ enquiriesRouter.get(
   requireAuth,
   validateRequest({ params: enquiryIdParamSchema }),
   getEnquiryById
+);
+
+/**
+ * @openapi
+ * /enquiries/{enquiryId}/conversation:
+ *   get:
+ *     tags:
+ *       - Messaging
+ *     summary: Get the conversation associated with an enquiry
+ *     parameters:
+ *       - in: path
+ *         name: enquiryId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Conversation retrieved successfully
+ *       403:
+ *         description: Access denied
+ *       404:
+ *         description: Conversation not found
+ */
+enquiriesRouter.get(
+  '/:enquiryId/conversation',
+  requireAuth,
+  validateRequest({ params: enquiryIdParamSchema }),
+  getConversationByEnquiry
 );
 
 /**

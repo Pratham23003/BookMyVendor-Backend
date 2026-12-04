@@ -116,6 +116,9 @@ model User {
   auditLogs             AuditLog[]             @relation("AuditActor")
   savedVendors          SavedVendor[]
   consumerEnquiries     Enquiry[]              @relation("ConsumerEnquiries")
+  consumerConversations Conversation[]         @relation("ConsumerConversations")
+  sentMessages          Message[]              @relation("SentMessages")
+  conversationReadStates ConversationReadState[]
 
   @@map("user")
 }
@@ -218,6 +221,7 @@ model Vendor {
   phoneOtps     VendorPhoneOtp[]
   savedByUsers  SavedVendor[]
   enquiries     Enquiry[]            @relation("VendorEnquiries")
+  conversations Conversation[]       @relation("VendorConversations")
 
   @@index([city, state])
   @@index([verificationStatus, isPublished, operationalStatus])
@@ -470,9 +474,63 @@ model Enquiry {
   consumer User     @relation("ConsumerEnquiries", fields: [consumerId], references: [id], onDelete: Restrict)
   vendor   Vendor   @relation("VendorEnquiries", fields: [vendorId], references: [id], onDelete: Restrict)
   service  Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  conversation Conversation?
 
   @@index([consumerId, createdAt])
   @@index([vendorId, status, createdAt])
   @@index([serviceId])
   @@map("enquiry")
+}
+
+model Conversation {
+  id                 String    @id @default(uuid(7))
+  enquiryId          String    @unique
+  consumerId         String
+  vendorId           String
+  lastMessageAt      DateTime?
+  lastMessagePreview String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  enquiry    Enquiry                 @relation(fields: [enquiryId], references: [id], onDelete: Restrict)
+  consumer   User                    @relation("ConsumerConversations", fields: [consumerId], references: [id], onDelete: Restrict)
+  vendor     Vendor                  @relation("VendorConversations", fields: [vendorId], references: [id], onDelete: Restrict)
+  messages   Message[]
+  readStates ConversationReadState[]
+
+  @@index([consumerId, lastMessageAt])
+  @@index([vendorId, lastMessageAt])
+  @@map("conversation")
+}
+
+model Message {
+  id              String   @id @default(uuid(7))
+  conversationId  String
+  senderId        String
+  clientMessageId String?
+  body            String
+  createdAt       DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("SentMessages", fields: [senderId], references: [id], onDelete: Restrict)
+
+  @@unique([conversationId, senderId, clientMessageId])
+  @@index([conversationId, createdAt, id])
+  @@map("message")
+}
+
+model ConversationReadState {
+  id                String   @id @default(uuid(7))
+  conversationId    String
+  userId            String
+  lastReadAt        DateTime @default(now())
+  lastReadMessageId String?
+  updatedAt         DateTime @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_read_state")
 }

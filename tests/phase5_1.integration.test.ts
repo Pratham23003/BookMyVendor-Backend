@@ -233,11 +233,17 @@ describe('Phase 5.1 — Consumer Enquiries Integration Tests', () => {
       );
     }
     if (createdEnquiryIds.length > 0) {
+      await prisma.conversation.deleteMany({
+        where: { enquiryId: { in: createdEnquiryIds } },
+      });
       await prisma.enquiry.deleteMany({
         where: { id: { in: createdEnquiryIds } },
       });
     }
     if (createdUserIds.length > 0) {
+      await prisma.conversation.deleteMany({
+        where: { consumerId: { in: createdUserIds } },
+      });
       await prisma.enquiry.deleteMany({
         where: { consumerId: { in: createdUserIds } },
       });

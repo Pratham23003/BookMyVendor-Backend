@@ -1,13 +1,16 @@
-import type { Server } from 'node:http';
+import http, { type Server } from 'node:http';
 import { app } from './app.js';
 import { disconnectDatabase } from './config/database.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { closeSocketServer, initSocketServer } from './realtime/socket.js';
 
 let server: Server | undefined;
 
 function startServer(): void {
-  server = app.listen(env.PORT, () => {
+  const httpServer = http.createServer(app);
+  initSocketServer(httpServer);
+  server = httpServer.listen(env.PORT, () => {
     logger.info(`BookMyVendor API server started`, {
       port: env.PORT,
       environment: env.NODE_ENV,
@@ -20,7 +23,9 @@ function startServer(): void {
 async function shutdown(signal: string): Promise<void> {
   logger.info(`Received ${signal}. Starting graceful shutdown...`);
 
-  if (server) {
+  await closeSocketServer();
+
+  if (server && server.listening) {
     await new Promise<void>((resolve, reject) => {
       server?.close((err) => {
         if (err) {
