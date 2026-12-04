@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import authCoupleHero from "@/assets/auth-couple-hero.jpg";
 import { refreshSession } from "@/hooks/use-session";
-import { getSession, onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
+import { onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
 import {
   Select,
   SelectContent,
@@ -59,18 +59,24 @@ export function AuthExperience({
         if (role === "vendor") {
           const businessName = String(formData.get("businessName") ?? "").trim() || name;
           const city = String(formData.get("city") ?? "").trim() || "Mumbai";
-          const phoneNumber = String(formData.get("phone") ?? "").trim() || "9999999999";
+          const phoneNumber = String(formData.get("phone") ?? "").trim() || "+91 98765 43210";
           const gstin = String(formData.get("gstin") ?? "").trim() || undefined;
+          const payload = {
+            businessName,
+            description: `${businessName} — ${serviceCategory} services on BookMyVendor.`,
+            contactEmail: email,
+            phoneNumber,
+            addressLine: `${city} service area`,
+            city,
+            state: "Maharashtra",
+            postalCode: "400001",
+            country: "India",
+            ...(gstin ? { gstin } : {}),
+          };
           try {
             localStorage.setItem(
               "bookmyvendor-pending-vendor-onboard",
-              JSON.stringify({
-                businessName,
-                contactEmail: email,
-                phoneNumber,
-                city,
-                ...(gstin ? { gstin } : {}),
-              }),
+              JSON.stringify(payload),
             );
           } catch {
             /* Ignore storage errors */
@@ -90,7 +96,7 @@ export function AuthExperience({
       try {
         const pending = localStorage.getItem("bookmyvendor-pending-vendor-onboard");
         if (pending) {
-          const payload = JSON.parse(pending) as { businessName: string; city: string; gstin?: string };
+          const payload = JSON.parse(pending) as Parameters<typeof onboardVendor>[0];
           await onboardVendor(payload);
           localStorage.removeItem("bookmyvendor-pending-vendor-onboard");
           isVendorLogin = true;
@@ -98,10 +104,12 @@ export function AuthExperience({
       } catch {
         /* Ignore pending onboard errors */
       }
-      await refreshSession();
-      const session = await getSession();
+      const resolvedUser = await refreshSession();
       void navigate({
-        to: isVendorLogin || session.roles?.includes("VENDOR") ? "/vendor/dashboard" : "/",
+        to:
+          isVendorLogin || resolvedUser?.role?.toUpperCase() === "VENDOR" || role === "vendor"
+            ? "/vendor/dashboard"
+            : "/",
       });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Authentication failed. Please try again.");

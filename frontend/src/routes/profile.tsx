@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import authCoupleHero from "@/assets/auth-couple-hero.jpg";
 import { BrandMark, SiteFooter } from "@/components/marketplace/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,8 +32,15 @@ export const Route = createFileRoute("/profile")({
 
 function ClientProfilePage() {
   const { user } = useSession();
-  const [fullName, setFullName] = useState("Ananya Kapoor");
-  const [email, setEmail] = useState("ananya@example.com");
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (user?.role?.toUpperCase() === "VENDOR") {
+      void navigate({ to: "/vendor/profile", replace: true });
+    }
+  }, [navigate, user?.role]);
+  const [fullName, setFullName] = useState(() => user?.name ?? "");
+  const [email, setEmail] = useState(() => user?.email ?? "");
   const [phone, setPhone] = useState("+91 98765 43210");
   const [city, setCity] = useState("Mumbai, Maharashtra");
   const [eventType, setEventType] = useState("Wedding");
@@ -88,32 +94,24 @@ function ClientProfilePage() {
           </span>
         </div>
 
-        <div className="relative h-[250px] overflow-hidden border border-border bg-muted sm:h-[300px]">
-          <img
-            src={authCoupleHero}
-            alt={fullName}
-            className="size-full object-cover object-[center_35%]"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
-          <div className="absolute inset-x-6 bottom-6 flex items-end justify-between gap-4 text-white">
+        <section className="border border-border bg-card p-6 sm:p-8">
+          <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-white/80">
-                {eventType} · Client
+              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">
+                Client
               </p>
-              <h2 className="mt-1 font-serif text-3xl font-medium sm:text-4xl">{fullName}</h2>
-              <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-white/85">
-                <MapPin className="size-3.5" /> {city}
+              <h2 className="mt-1.5 font-serif text-3xl font-medium text-foreground sm:text-4xl">
+                {fullName || "Client Profile"}
+              </h2>
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <MapPin className="size-3.5 text-primary" /> {city}
               </p>
             </div>
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/15 font-serif text-xl font-semibold text-white backdrop-blur-sm">
-              {user?.image ? (
-                <img src={user.image} alt={fullName} className="size-full rounded-full object-cover" />
-              ) : (
-                initials
-              )}
+            <span className="flex size-16 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-serif text-xl font-semibold text-secondary-foreground">
+              {initials || "C"}
             </span>
           </div>
-        </div>
+        </section>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border pb-4 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5"><Mail className="size-3.5 text-primary" /> {email}</span>
