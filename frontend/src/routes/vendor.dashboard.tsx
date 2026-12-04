@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight, BadgeCheck, BriefcaseBusiness, Camera, Check, ChevronRight,
   CircleHelp, Clock3, Eye, FileCheck2, Globe2, ImagePlus, MapPin,
@@ -11,7 +12,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BrandMark } from "@/components/marketplace/shared";
+import { useAuth } from "@/hooks/use-auth";
+import { ApiClientError } from "@/lib/api-client";
+import { authApi } from "@/lib/auth-api";
+import { marketplaceApi } from "@/lib/marketplace-api";
 import { formatRupees, vendorCategories } from "@/lib/marketplace-data";
+import { workflowApi } from "@/lib/workflow-api";
 
 export const Route = createFileRoute("/vendor/dashboard")({
   head: () => ({ meta: [{ title: "Vendor studio | BookMyVendor" }, { name: "description", content: "Set up your vendor profile and services." }] }),
@@ -40,11 +46,32 @@ type StepId = typeof steps[number]["id"];
 const storageKey = "bookmyvendor-vendor-setup-preview";
 
 function VendorDashboard() {
+  const queryClient = useQueryClient();
+  const { user, isAuthenticated } = useAuth();
   const [form, setForm] = useState<Setup>(blankSetup);
   const [active, setActive] = useState<StepId>("business");
   const [saved, setSaved] = useState(false);
+  const [savingRemote, setSavingRemote] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [published, setPublished] = useState(false);
+
+  const myVendorQuery = useQuery({
+    queryKey: ["vendors", "me"],
+    queryFn: async () => {
+      try {
+        return await marketplaceApi.getMyVendorProfile();
+      } catch (error) {
+        if (error instanceof ApiClientError && (error.status === 404 || error.status === 401 || error.status === 403)) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    enabled: isAuthenticated,
+    retry: false,
+  });
 
   useEffect(() => {
     try {
@@ -56,6 +83,22 @@ function VendorDashboard() {
       }
     } catch { /* Ignore invalid preview data and start with a clean draft. */ }
   }, []);
+
+  useEffect(() => {
+    const vendor = myVendorQuery.data?.vendor;
+    if (!vendor) return;
+    setForm((current) => ({
+      ...current,
+      owner: current.owner || user?.name || "",
+      business: vendor.businessName || current.business,
+      email: vendor.contactEmail || current.email,
+      phone: vendor.phoneNumber || current.phone,
+      city: [vendor.city, vendor.state].filter(Boolean).join(", ") || current.city,
+      serviceArea: vendor.addressLine || current.serviceArea,
+      about: vendor.description || current.about,
+    }));
+    setPublished(true);
+  }, [myVendorQuery.data, user?.name]);
 
   const complete = useMemo(() => ({
     business: Boolean(form.owner.trim() && form.business.trim() && form.email.trim() && form.phone.trim()),
@@ -73,26 +116,75 @@ function VendorDashboard() {
     setForm((current) => ({ ...current, [key]: value }));
     setSaved(false);
   }
-  function saveDraft() {
+  async function saveDraft() {
     try {
       localStorage.setItem(storageKey, JSON.stringify({ ...form, published }));
       setSaved(true);
-      setNotice("Draft saved on this device. You can return to finish setup later.");
+      setNotice("Draft saved locally.");
     } catch {
       setNotice("This browser could not save the draft. Check its storage settings and try again.");
     }
   }
-  function publishProfile() {
+  async function publishProfile() {
     if (!complete.business || !complete.services || !complete.plans) {
       setNotice("Complete business details, services and location, and one service plan before publishing.");
       return;
     }
+    if (!isAuthenticated) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ ...form, published: true }));
+        setPublished(true);
+        setNotice("Saved locally. Sign in to sync your vendor profile with the backend.");
+      } catch {
+        setNotice("This browser could not save the profile.");
+      }
+      return;
+    }
+    if (form.about.trim().length < 20) {
+      setNotice("Please write at least 20 characters in 'About your work' before publishing.");
+      return;
+    }
+    const [rawCity = "", rawState = ""] = form.city.split(",").map((part) => part.trim());
+    const city = rawCity || form.city.trim();
+    const state = rawState || city;
+    const addressLine = form.serviceArea.trim().length >= 5 ? form.serviceArea.trim() : `${city} service area`;
+
+    setSavingRemote(true);
+    setNotice("");
     try {
+      if (myVendorQuery.data?.vendor) {
+        await marketplaceApi.updateMyVendorProfile({
+          businessName: form.business.trim(),
+          description: form.about.trim(),
+          contactEmail: form.email.trim(),
+          phoneNumber: form.phone.trim(),
+          addressLine,
+          city,
+          state,
+        });
+        setNotice("Vendor profile updated on BookMyVendor.");
+      } else {
+        await authApi.onboardVendor({
+          businessName: form.business.trim(),
+          description: form.about.trim(),
+          contactEmail: form.email.trim(),
+          phoneNumber: form.phone.trim(),
+          addressLine,
+          city,
+          state,
+          postalCode: "110001",
+          country: "India",
+        });
+        setNotice("Vendor profile created and synced with BookMyVendor.");
+      }
       localStorage.setItem(storageKey, JSON.stringify({ ...form, published: true }));
       setPublished(true);
-      setNotice("Preview profile published on this device. No account or backend is connected.");
-    } catch {
-      setNotice("This browser could not save the profile. Check its storage settings and try again.");
+      setSaved(true);
+      await queryClient.invalidateQueries({ queryKey: ["vendors", "me"] });
+    } catch (error) {
+      setNotice(error instanceof ApiClientError ? error.message : "Unable to save vendor profile.");
+    } finally {
+      setSavingRemote(false);
     }
   }
   function addPortfolio(files: FileList | null) {
@@ -102,6 +194,23 @@ function VendorDashboard() {
   }
 
   const progressLabel = progress === 100 ? "All set" : `${doneCount} of ${steps.length} sections ready`;
+
+  if (isAuthenticated && user && !user.roles?.includes("VENDOR")) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background px-5 text-center">
+        <Store className="size-9 text-primary" />
+        <h1 className="mt-4 font-serif text-3xl font-medium">Vendor Studio is for registered vendors</h1>
+        <p className="mt-2 max-w-md text-sm text-muted-foreground">
+          Your account is currently a consumer account. Switch to your dashboard or apply to become a vendor.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button asChild><Link to="/dashboard">Go to Dashboard</Link></Button>
+          <Button variant="outline" asChild><Link to="/join/vendor">Become a vendor</Link></Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between border-b border-border bg-card px-4 sm:px-7">
@@ -157,13 +266,31 @@ function VendorDashboard() {
                   <InfoNote icon={<Clock3 className="size-4" />}>Availability is an indication only. Confirm the date with a client before agreeing to a booking.</InfoNote>
                 </>}
                 {active === "verification" && <>
-                  <div className="flex items-start gap-4 border border-border bg-background p-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-olive/10 text-olive"><ShieldCheck className="size-5" /></span><div><p className="font-medium">Verification is not connected yet</p><p className="mt-1 text-sm leading-6 text-muted-foreground">In a live product, you’d submit details for review here. A badge should explain exactly what was checked. This frontend preview does not collect identity documents or verify a real business.</p></div></div>
-                  <div className="space-y-3">{["Email address", "Phone number", "Identity or business details"].map((item, i) => <div key={item} className="flex items-center justify-between border-b border-border pb-3"><span className="flex items-center gap-2 text-sm"><span className="flex size-6 items-center justify-center rounded-full bg-muted text-[11px]">{i + 1}</span>{item}</span><span className="text-xs text-muted-foreground">Not started</span></div>)}</div>
-                  <InfoNote icon={<CircleHelp className="size-4" />}>Verification is shown as pending in this demo. Don’t display a verified badge until checks are actually completed.</InfoNote>
+                  <div className="flex items-start gap-4 border border-border bg-background p-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-olive/10 text-olive"><ShieldCheck className="size-5" /></span><div><p className="font-medium">Status: {myVendorQuery.data?.vendor?.verificationStatus ?? "Not onboarded"}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Verify your business phone/email via OTP, then publish your profile once approved.</p></div></div>
+                  {isAuthenticated && myVendorQuery.data?.vendor && (
+                    <div className="space-y-3 border border-border p-4">
+                      <p className="text-sm font-medium">OTP Verification</p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="button" variant="outline" size="sm" disabled={otpBusy} onClick={async () => {
+                          setOtpBusy(true); setNotice("");
+                          try { const res = await workflowApi.requestPhoneOtp(); setNotice(`OTP sent for ${res.phoneNumber}.`); }
+                          catch (err) { setNotice(err instanceof Error ? err.message : "Could not send OTP."); }
+                          finally { setOtpBusy(false); }
+                        }}>Request OTP</Button>
+                        <Input value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder="6-digit OTP" className="w-36" />
+                        <Button type="button" size="sm" disabled={otpBusy || !otpCode.trim()} onClick={async () => {
+                          setOtpBusy(true); setNotice("");
+                          try { await workflowApi.verifyPhoneOtp(otpCode.trim()); setNotice("Phone verified."); await queryClient.invalidateQueries({ queryKey: ["vendors", "me"] }); }
+                          catch (err) { setNotice(err instanceof Error ? err.message : "Invalid OTP."); }
+                          finally { setOtpBusy(false); }
+                        }}>Verify OTP</Button>
+                      </div>
+                    </div>
+                  )}
                 </>}
               </div>
               {notice && <p role="status" className="mb-5 border border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">{notice}</p>}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5"><Button variant="outline" onClick={() => { setNotice(""); setActive(steps[Math.max(0, activeIndex - 1)]!.id); }} disabled={activeIndex === 0}>Previous</Button><div className="flex gap-2"><Button variant="ghost" onClick={saveDraft}><Save className="size-4" /> Save draft</Button>{activeIndex < steps.length - 1 ? <Button onClick={() => { setNotice(""); setActive(steps[activeIndex + 1]!.id); }}>Continue <ArrowRight className="size-4" /></Button> : <Button onClick={publishProfile}><Store className="size-4" /> Publish profile</Button>}</div></div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5"><Button variant="outline" onClick={() => { setNotice(""); setActive(steps[Math.max(0, activeIndex - 1)]!.id); }} disabled={activeIndex === 0}>Previous</Button><div className="flex gap-2"><Button variant="ghost" onClick={saveDraft}><Save className="size-4" /> Save draft</Button>{activeIndex < steps.length - 1 ? <Button onClick={() => { setNotice(""); setActive(steps[activeIndex + 1]!.id); }}>Continue <ArrowRight className="size-4" /></Button> : <Button onClick={() => void publishProfile()} disabled={savingRemote}><Store className="size-4" /> {savingRemote ? "Saving..." : "Publish profile"}</Button>}</div></div>
             </section>
 
             <aside className="space-y-4 xl:sticky xl:top-24">

@@ -1,9 +1,17 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, BadgeCheck, Heart, MapPin, MessageCircle, Star } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, BadgeCheck, Heart, MapPin, MessageCircle, Star } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { SiteFooter, SiteHeader } from "@/components/marketplace/shared";
+import { useAuth } from "@/hooks/use-auth";
+import { mapPublicProfileToVendor, marketplaceApi } from "@/lib/marketplace-api";
 import { formatRupees, vendors } from "@/lib/marketplace-data";
+import { workflowApi } from "@/lib/workflow-api";
 
 export const Route = createFileRoute("/vendors/$vendorId")({
   head: ({ params }) => {
@@ -26,10 +34,99 @@ export const Route = createFileRoute("/vendors/$vendorId")({
 
 function VendorProfilePage() {
   const { vendorId } = Route.useParams();
-  const vendor = vendors.find((item) => item.id === vendorId);
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [saved, setSaved] = useState(false);
+  const [showEnquiryForm, setShowEnquiryForm] = useState(false);
+  const [enquiryNotice, setEnquiryNotice] = useState("");
+  const [submittingEnquiry, setSubmittingEnquiry] = useState(false);
+  const staticFallback = vendors.find((item) => item.id === vendorId);
+
+  const profileQuery = useQuery({
+    queryKey: ["vendors", "detail", vendorId],
+    queryFn: () => marketplaceApi.getVendorProfile(vendorId),
+    retry: false,
+  });
+
+  if (profileQuery.isLoading && !staticFallback) {
+    return (
+      <div>
+        <SiteHeader />
+        <main className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12">
+          <div className="h-[360px] animate-pulse border border-border bg-muted/40" />
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
+
+  const vendor = profileQuery.data
+    ? mapPublicProfileToVendor(profileQuery.data)
+    : staticFallback;
 
   if (!vendor) {
     return <main className="flex min-h-screen flex-col items-center justify-center px-5 text-center"><h1 className="font-serif text-4xl">We couldn't find that profile.</h1><Button className="mt-5" asChild><Link to="/explore">Explore vendors</Link></Button></main>;
+  }
+
+  const liveVendorId = profileQuery.data?.id;
+
+  async function toggleSaved() {
+    if (!liveVendorId || !isAuthenticated) {
+      setSaved((prev) => !prev);
+      return;
+    }
+    try {
+      if (saved) {
+        await workflowApi.unsaveVendor(liveVendorId);
+        setSaved(false);
+      } else {
+        await workflowApi.saveVendor(liveVendorId);
+        setSaved(true);
+      }
+    } catch {
+      /* Keep UI state on transient error */
+    }
+  }
+
+  async function submitEnquiry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setEnquiryNotice("");
+    if (!isAuthenticated) {
+      await navigate({ to: "/login" });
+      return;
+    }
+    if (!liveVendorId) {
+      setEnquiryNotice("This is a sample vendor preview. Connect the backend to send live enquiries.");
+      return;
+    }
+    const fd = new FormData(event.currentTarget);
+    const eventType = String(fd.get("eventType") ?? "").trim();
+    const eventDate = String(fd.get("eventDate") ?? "").trim();
+    const eventCity = String(fd.get("eventCity") ?? "").trim();
+    const requirements = String(fd.get("requirements") ?? "").trim();
+    if (!eventType || !eventDate || !eventCity || !requirements) {
+      setEnquiryNotice("Please complete all enquiry fields.");
+      return;
+    }
+
+    setSubmittingEnquiry(true);
+    try {
+      const enquiry = await workflowApi.createEnquiry({
+        vendorId: liveVendorId,
+        eventType,
+        eventStartAt: new Date(`${eventDate}T10:00:00Z`).toISOString(),
+        eventLocation: eventCity,
+        eventCity,
+        eventState: profileQuery.data?.state || eventCity,
+        requirements,
+      });
+      await workflowApi.getOrCreateConversation(enquiry.id);
+      await navigate({ to: "/messages" });
+    } catch (err) {
+      setEnquiryNotice(err instanceof Error ? err.message : "Could not send enquiry.");
+    } finally {
+      setSubmittingEnquiry(false);
+    }
   }
 
   const [cover, detail, final] = vendor.gallery;
@@ -53,7 +150,15 @@ function VendorProfilePage() {
                 <h1 className="mt-2 font-serif text-4xl font-medium sm:text-5xl">{vendor.name}</h1>
                 <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1.5"><MapPin className="size-4" />{vendor.location}</span><span className="inline-flex items-center gap-1.5"><Star className="size-4 fill-accent text-accent" /><strong className="text-foreground">{vendor.rating.toFixed(1)}</strong> ({vendor.reviewCount} reviews)</span></p>
               </div>
-              <Button variant="outline" size="icon" aria-label={`Save ${vendor.name}`}><Heart className="size-4" /></Button>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={saved ? `Remove ${vendor.name} from saved vendors` : `Save ${vendor.name}`}
+                aria-pressed={saved}
+                onClick={() => void toggleSaved()}
+              >
+                <Heart className={`size-4 ${saved ? "fill-primary text-primary" : ""}`} />
+              </Button>
             </div>
 
             <section className="border-b border-border py-7">
@@ -80,7 +185,34 @@ function VendorProfilePage() {
               <p className="mt-2 text-sm leading-6 text-muted-foreground">Share a few details about your day. You can review a quote before deciding.</p>
               <div className="my-5 border-y border-border py-4"><span className="text-xs text-muted-foreground">Starting from</span><p className="mt-1 text-2xl font-semibold">{formatRupees(vendor.price)}</p><p className="mt-1 text-xs text-muted-foreground">Every celebration is different.</p></div>
               {vendor.available ? <span className="mb-4 inline-flex items-center gap-2 text-sm text-olive"><span className="size-2 rounded-full bg-success" /> Open to enquiries</span> : <span className="mb-4 inline-flex items-center gap-2 text-sm text-muted-foreground">Availability is limited</span>}
-              <Button className="h-11 w-full" asChild><Link to="/messages">Contact vendor <MessageCircle className="size-4" /></Link></Button>
+              {!showEnquiryForm ? (
+                <Button type="button" className="h-11 w-full" onClick={() => setShowEnquiryForm(true)}>
+                  Contact vendor <MessageCircle className="size-4" />
+                </Button>
+              ) : (
+                <form className="space-y-3 border-t border-border pt-4" onSubmit={(e) => void submitEnquiry(e)}>
+                  <div className="space-y-1">
+                    <Label htmlFor="enq-type">Event type</Label>
+                    <Input id="enq-type" name="eventType" placeholder="Wedding, Reception, Corporate" required />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="enq-date">Event date</Label>
+                    <Input id="enq-date" name="eventDate" type="date" required />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="enq-city">City</Label>
+                    <Input id="enq-city" name="eventCity" placeholder="Mumbai" required />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="enq-req">Requirements</Label>
+                    <Textarea id="enq-req" name="requirements" rows={3} placeholder="Tell the vendor what you need…" required />
+                  </div>
+                  {enquiryNotice && <p className="text-xs text-destructive">{enquiryNotice}</p>}
+                  <Button type="submit" className="h-10 w-full" disabled={submittingEnquiry}>
+                    {submittingEnquiry ? "Sending..." : "Send enquiry"}
+                  </Button>
+                </form>
+              )}
               <p className="mt-3 text-center text-xs text-muted-foreground">No event plan needed to get started.</p>
             </div>
             <p className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground"><BadgeCheck className="size-4 text-olive" /> You choose whether to move forward.</p>
