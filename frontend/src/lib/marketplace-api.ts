@@ -198,4 +198,27 @@ export const marketplaceApi = {
       body: JSON.stringify(input),
     });
   },
+
+  listMyServices() {
+    return apiV1<{ services: Array<{ id: string; name: string; isActive: boolean }> }>("/vendors/me/services");
+  },
+
+  createMyService(input: {
+    categoryId: string;
+    name: string;
+    description: string;
+    startingPriceMinor: number;
+    pricingDescription?: string;
+  }) {
+    return apiV1<{ service: Record<string, unknown> }>("/vendors/me/services", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  publishMyVendorProfile() {
+    return apiV1<{ vendor: MyVendorProfileDto }>("/vendors/me/publish", {
+      method: "POST",
+    });
+  },
 };

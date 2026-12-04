@@ -175,8 +175,46 @@ function VendorDashboard() {
           postalCode: "110001",
           country: "India",
         });
-        setNotice("Vendor profile created and synced with BookMyVendor.");
       }
+
+      const [catsRes, servicesRes] = await Promise.all([
+        marketplaceApi.listCategories(),
+        marketplaceApi.listMyServices().catch(() => ({ services: [] })),
+      ]);
+      if ((servicesRes.services ?? []).length === 0 && catsRes.categories.length > 0) {
+        const lowerCat = form.category.toLowerCase();
+        const matched =
+          catsRes.categories.find(
+            (c) =>
+              c.name.toLowerCase() === lowerCat ||
+              c.slug.toLowerCase() === lowerCat ||
+              lowerCat.includes(c.name.toLowerCase().split(" ")[0] ?? ""),
+          ) ?? catsRes.categories[0]!;
+        const planDesc =
+          form.planDetails.trim().length >= 10
+            ? form.planDetails.trim()
+            : `${form.planName.trim()} — ${form.planDetails.trim() || "Full event service package"}`.padEnd(10, ".");
+        await marketplaceApi.createMyService({
+          categoryId: matched.id,
+          name: form.planName.trim(),
+          description: planDesc,
+          startingPriceMinor: Math.max(100, Math.round(Number(form.planPrice) * 100)),
+          pricingDescription: form.priceBasis,
+        });
+      }
+
+      try {
+        await marketplaceApi.publishMyVendorProfile();
+        setNotice("Vendor profile and service plan published to BookMyVendor Discovery.");
+      } catch (pubErr) {
+        const msg = pubErr instanceof ApiClientError ? pubErr.message : "";
+        setNotice(
+          msg.includes("VERIFIED")
+            ? "Profile & service plan saved. Your listing will go live in Discovery once verification is approved."
+            : msg || "Profile & service plan saved.",
+        );
+      }
+
       localStorage.setItem(storageKey, JSON.stringify({ ...form, published: true }));
       setPublished(true);
       setSaved(true);
