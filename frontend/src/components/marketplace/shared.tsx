@@ -22,10 +22,26 @@ import { formatRupees, type Vendor } from "@/lib/marketplace-data";
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/" aria-label="BookMyVendor home" className="inline-flex items-center gap-2.5">
-      <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
-        <Flower2 className="size-5" strokeWidth={1.7} />
-      </span>
-      <span className={`font-serif text-xl font-semibold text-foreground ${compact ? "hidden sm:block" : ""}`}>
+      <svg viewBox="0 0 64 64" className="size-10 shrink-0" fill="none" aria-hidden="true">
+        <path
+          d="M20 14H34C40.5 14 44.5 17.5 44.5 22.8C44.5 26.8 41.8 29.8 37.5 31C42.5 32 46 35.6 46 40.8C46 46.8 41.2 50.5 34 50.5H20C16.7 50.5 14 47.8 14 44.5V20C14 16.7 16.7 14 20 14Z"
+          stroke="#8C3B2B"
+          strokeWidth="5.5"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M21 31L28.5 38.5L47 19"
+          stroke="#8C3B2B"
+          strokeWidth="5.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M50 34L51.5 37.5L55 39L51.5 40.5L50 44L48.5 40.5L45 39L48.5 37.5L50 34Z"
+          fill="#8C3B2B"
+        />
+      </svg>
+      <span className={`font-serif text-2xl font-semibold text-foreground ${compact ? "hidden sm:block" : ""}`}>
         BookMy<span className="text-primary">Vendor</span>
       </span>
     </Link>

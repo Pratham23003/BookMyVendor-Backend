@@ -1,6 +1,9 @@
 import photographyCover from "@/assets/vendor-photography.jpg";
 import cateringCover from "@/assets/vendor-catering.jpg";
 import decorCover from "@/assets/vendor-decor.jpg";
+import musicCover from "@/assets/vendor-music.jpg";
+import makeupCover from "@/assets/vendor-makeup.jpg";
+import lightingCover from "@/assets/vendor-lighting.jpg";
 
 export const vendorCategories = [
   "Photography",
@@ -43,8 +46,8 @@ export const vendors: Vendor[] = [
     description: "Honest, artful photographs that let you feel the day all over again.",
     about:
       "We are a small team of photographers who care about the in-between moments as much as the grand ones. From the first family portrait to the last dance, we document your celebration with warmth, patience and a considered eye.",
-    cover: photographyCover,
-    gallery: [photographyCover, decorCover, cateringCover],
+    cover: musicCover,
+    gallery: [musicCover, lightingCover, photographyCover],
     available: true,
     services: [
       { name: "Wedding day story", price: "From ₹48,000", detail: "One lead photographer, full-day coverage" },
@@ -82,8 +85,8 @@ export const vendors: Vendor[] = [
     description: "Florals and spaces that feel like they were made just for you.",
     about:
       "We design quietly memorable spaces, shaped by your story and the season. Expect considered florals, beautiful textures, and a team that takes care of every last detail on the day.",
-    cover: decorCover,
-    gallery: [decorCover, photographyCover, cateringCover],
+    cover: makeupCover,
+    gallery: [makeupCover, decorCover, photographyCover],
     available: true,
     services: [
       { name: "Ceremony florals", price: "From ₹65,000", detail: "A bespoke ceremony installation" },
@@ -101,8 +104,8 @@ export const vendors: Vendor[] = [
     description: "Calm, thoughtful planning for celebrations that feel like you.",
     about:
       "From your first venue visit to the final toast, we bring calm thinking and warm hospitality to the planning process. Our team builds every celebration around the people who make it yours.",
-    cover: decorCover,
-    gallery: [decorCover, cateringCover, photographyCover],
+    cover: lightingCover,
+    gallery: [lightingCover, decorCover, cateringCover],
     available: false,
     services: [
       { name: "Full-service planning", price: "From ₹85,000", detail: "Planning, vendor coordination and on-site direction" },
@@ -139,8 +142,8 @@ export const vendors: Vendor[] = [
     description: "Fine-line henna, made personal with delicate botanical details.",
     about:
       "Amara creates hand-drawn designs inspired by the people and places you love. Every appointment begins with a conversation, so your henna feels personal from the first line.",
-    cover: decorCover,
-    gallery: [decorCover, photographyCover, cateringCover],
+    cover: makeupCover,
+    gallery: [makeupCover, decorCover, photographyCover],
     available: true,
     services: [
       { name: "Bridal henna", price: "From ₹18,000", detail: "Custom bridal design with natural henna" },

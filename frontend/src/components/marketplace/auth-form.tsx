@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Eye, EyeOff, Flower2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import eventTeamHero from "@/assets/event-team-hero.jpg";
+import authCoupleHero from "@/assets/auth-couple-hero.jpg";
 import {
   Select,
   SelectContent,
@@ -50,11 +50,11 @@ export function AuthExperience({
     <main className="min-h-screen bg-background lg:grid lg:grid-cols-[1.05fr_0.95fr]">
       <section className="relative hidden min-h-screen overflow-hidden bg-secondary lg:block">
         <img
-          src={eventTeamHero}
-          alt="An event planner and vendor preparing a celebration together"
-          className="absolute inset-0 size-full object-cover object-[62%_50%]"
+          src={authCoupleHero}
+          alt="An engaged couple planning event details and floral arrangements together"
+          className="absolute inset-0 size-full object-cover object-center"
         />
-        <div className="absolute inset-0 bg-foreground/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20" />
         <div className="absolute left-10 top-8 z-10"><Link to="/" className="inline-flex items-center gap-2 text-sm text-card"><ArrowLeft className="size-4" /> Back to BookMyVendor</Link></div>
         <div className="absolute inset-x-10 bottom-12 z-10 max-w-xl text-card">
           <span className="mb-5 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em]"><Flower2 className="size-4" /> For the days worth remembering</span>
@@ -75,11 +75,15 @@ export function AuthExperience({
             <p className="mt-2 text-sm leading-6 text-muted-foreground">{registering ? "Create your account and find your place in the celebration." : "Sign in to pick up where you left off."}</p>
           </div>
 
-          <div className="mb-6 grid grid-cols-2 border border-border p-1">
+          <div className="mb-6 grid grid-cols-2 gap-1 rounded-md border border-border bg-muted/60 p-1">
             <Button
               type="button"
-              variant={role === "consumer" ? "secondary" : "ghost"}
-              className="h-10"
+              variant="ghost"
+              className={`h-10 rounded-sm transition-all duration-200 ${
+                role === "consumer"
+                  ? "bg-foreground text-background shadow-sm hover:bg-foreground/95 hover:text-background font-semibold"
+                  : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
+              }`}
               onClick={() => setRole("consumer")}
               aria-pressed={role === "consumer"}
             >
@@ -87,8 +91,12 @@ export function AuthExperience({
             </Button>
             <Button
               type="button"
-              variant={role === "vendor" ? "secondary" : "ghost"}
-              className="h-10"
+              variant="ghost"
+              className={`h-10 rounded-sm transition-all duration-200 ${
+                role === "vendor"
+                  ? "bg-foreground text-background shadow-sm hover:bg-foreground/95 hover:text-background font-semibold"
+                  : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
+              }`}
               onClick={() => setRole("vendor")}
               aria-pressed={role === "vendor"}
             >
