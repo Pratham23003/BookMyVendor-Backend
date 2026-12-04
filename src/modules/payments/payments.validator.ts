@@ -1,0 +1,42 @@
+import { z } from 'zod';
+
+export const paymentIdParamSchema = z.object({
+  paymentId: z.string().uuid('Invalid paymentId format'),
+});
+
+export const initiateAdvancePaymentBodySchema = z
+  .object({
+    idempotencyKey: z.string().trim().min(4).max(120).optional(),
+  })
+  .optional()
+  .default({});
+
+export const initiateBalancePaymentBodySchema = z
+  .object({
+    amountMinor: z.number().int().positive().optional(),
+    idempotencyKey: z.string().trim().min(4).max(120).optional(),
+  })
+  .optional()
+  .default({});
+
+export const webhookProviderParamSchema = z.object({
+  provider: z.string().trim().min(2).max(50),
+});
+
+export const paymentWebhookPayloadSchema = z.object({
+  eventId: z.string().trim().min(2).max(150),
+  eventType: z.enum(['payment.succeeded', 'payment.failed']),
+  providerOrderId: z.string().trim().min(2).max(150),
+  providerPaymentId: z.string().trim().min(2).max(150).optional(),
+  amountMinor: z.number().int().positive(),
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
+  failureReason: z.string().trim().max(500).optional(),
+});
+
+export type InitiateAdvancePaymentInput = z.infer<
+  typeof initiateAdvancePaymentBodySchema
+>;
+export type InitiateBalancePaymentInput = z.infer<
+  typeof initiateBalancePaymentBodySchema
+>;
+export type PaymentWebhookPayload = z.infer<typeof paymentWebhookPayloadSchema>;

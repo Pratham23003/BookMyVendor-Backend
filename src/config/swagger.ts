@@ -68,6 +68,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Vendor-approved booking lifecycle, deadlines, cancellations, and completion',
       },
       {
+        name: 'Payments',
+        description: 'Advance/balance payment initiation, transaction history, and signed provider webhooks',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

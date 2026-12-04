@@ -155,6 +155,12 @@ All checks below were executed after the final code edits:
    - Implemented `src/modules/bookings/` (`GET /api/v1/bookings/me`, `GET /api/v1/vendors/me/bookings`, `GET /api/v1/bookings/:bookingId`, `POST /api/v1/bookings/:bookingId/approve`, `/reject`, `/cancel`, `/mark-delivered`, `/confirm-completion`, `GET /api/v1/bookings/:bookingId/history`), plus `processExpiredBookings` batch expiry and exact Flexible/Moderate/Strict cancellation matrix calculations (`bookings.policies.ts`).
    - Enforced `SELECT ... FOR UPDATE` serialization, overlapping manual approvals without availability locks, and separation of `BookingStatus` from `BookingPaymentStatus`.
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (27/27 passing across Phases 4, 5.1, 5.2, 6.1, and 6.2).
-11. **Remaining Marketplace Phases (Pending — Next: Phase 7.1):**
-   - Phase 7.1: Payment Infrastructure (Advance & Balance).
-   - Later phases: Cancellations/refunds execution, commission/settlements, reviews, disputes, notifications, dashboards, and hardening.
+11. **Phase 7.1 — Payment Infrastructure (Completed & Verified):**
+   - Branch: `feat/phase-7.1-payments` (branched from `feat/phase-6.2-bookings`). Added `PaymentTransactionStatus`, `PaymentPurpose`, `Payment`, `PaymentAttempt`, `PaymentWebhookEvent`, and `PaymentReconciliationRecord` with financial `CHECK` constraints and partial unique index `payment_one_succeeded_advance_per_booking_idx` via migration `20261204130151_add_payment_infrastructure`.
+   - Added `PAYMENT_PROVIDER` / `PAYMENT_WEBHOOK_SECRET` in `src/config/env.ts` & `.env.example`, `rawBody` capture in `src/app.ts`, `ApiError.serviceUnavailable`, and `src/integrations/payment-provider.service.ts` (`dev-test` HMAC-SHA256 adapter; fail-closed `503` in production).
+   - Implemented `src/modules/payments/` (`POST /api/v1/bookings/:bookingId/payments/advance`, `POST /api/v1/bookings/:bookingId/payments/balance`, `GET /api/v1/bookings/:bookingId/payments`, `GET /api/v1/payments/:paymentId`, `POST /api/v1/webhooks/payments/:provider`).
+   - Enforced idempotency keys, overpayment bounds, signed webhook verification, event deduplication, atomic booking confirmation on verified advance, and reconciliation routing (`LATE_PAYMENT_AFTER_BOOKING_EXPIRY`) without confirming expired bookings.
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (31/31 passing across Phases 4–7.1).
+12. **Remaining Marketplace Phases (Pending — Next: Phase 7.2):**
+   - Phase 7.2: Cancellations & Refunds.
+   - Later phases: Commission/settlements, reviews, reputation, disputes, notifications, dashboards, and hardening.

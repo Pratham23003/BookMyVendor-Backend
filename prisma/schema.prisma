@@ -130,6 +130,21 @@ enum BookingPaymentStatus {
   REFUNDED
 }
 
+enum PaymentTransactionStatus {
+  CREATED
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentPurpose {
+  ADVANCE
+  BALANCE
+}
+
 model User {
   id            String        @id
   name          String
@@ -160,6 +175,7 @@ model User {
   bookingStatusChanges  BookingStatusHistory[] @relation("BookingStatusChanger")
   idempotencyKeys       IdempotencyKey[]
   initiatedCancellations Cancellation[]        @relation("CancellationInitiator")
+  consumerPayments      Payment[]              @relation("ConsumerPayments")
 
   @@map("user")
 }
@@ -265,6 +281,7 @@ model Vendor {
   conversations Conversation[]       @relation("VendorConversations")
   quotations    Quotation[]          @relation("VendorQuotations")
   bookings      Booking[]            @relation("VendorBookings")
+  payments      Payment[]            @relation("VendorPayments")
 
   @@index([city, state])
   @@index([verificationStatus, isPublished, operationalStatus])
@@ -724,6 +741,8 @@ model Booking {
   statusHistory   BookingStatusHistory[]
   cancellation    Cancellation?
   idempotencyKeys IdempotencyKey[]
+  payments        Payment[]
+  reconciliations PaymentReconciliationRecord[]
 
   @@index([consumerId, status, createdAt])
   @@index([vendorId, status, createdAt])
@@ -785,4 +804,95 @@ model Cancellation {
 
   @@index([initiatedById])
   @@map("cancellation")
+}
+
+model Payment {
+  id                  String                   @id @default(uuid(7))
+  bookingId           String
+  consumerId          String
+  vendorId            String
+  purpose             PaymentPurpose
+  provider            String
+  providerOrderId     String?                  @unique
+  providerPaymentId   String?                  @unique
+  idempotencyKey      String
+  amountMinor         Int
+  refundedAmountMinor Int                      @default(0)
+  currency            String                   @default("INR")
+  status              PaymentTransactionStatus @default(CREATED)
+  failureReason       String?
+  succeededAt         DateTime?
+  failedAt            DateTime?
+  cancelledAt         DateTime?
+  metadata            Json?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  booking         Booking                       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  consumer        User                          @relation("ConsumerPayments", fields: [consumerId], references: [id], onDelete: Restrict)
+  vendor          Vendor                        @relation("VendorPayments", fields: [vendorId], references: [id], onDelete: Restrict)
+  attempts        PaymentAttempt[]
+  reconciliations PaymentReconciliationRecord[]
+
+  @@unique([bookingId, consumerId, idempotencyKey])
+  @@index([bookingId, purpose, status])
+  @@index([consumerId, createdAt])
+  @@map("payment")
+}
+
+model PaymentAttempt {
+  id              String                   @id @default(uuid(7))
+  paymentId       String
+  provider        String
+  providerOrderId String?
+  status          PaymentTransactionStatus
+  requestPayload  Json?
+  responsePayload Json?
+  errorMessage    String?
+  createdAt       DateTime                 @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId, createdAt])
+  @@map("payment_attempt")
+}
+
+model PaymentWebhookEvent {
+  id                String    @id @default(uuid(7))
+  provider          String
+  eventId           String
+  eventType         String
+  providerOrderId   String?
+  providerPaymentId String?
+  signatureVerified Boolean   @default(false)
+  processed         Boolean   @default(false)
+  processingNote    String?
+  payload           Json
+  receivedAt        DateTime  @default(now())
+  processedAt       DateTime?
+
+  @@unique([provider, eventId])
+  @@index([providerOrderId])
+  @@map("payment_webhook_event")
+}
+
+model PaymentReconciliationRecord {
+  id              String   @id @default(uuid(7))
+  bookingId       String
+  paymentId       String?
+  provider        String
+  providerEventId String
+  reason          String
+  amountMinor     Int
+  currency        String
+  status          String   @default("OPEN")
+  metadata        Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId, status])
+  @@map("payment_reconciliation_record")
 }

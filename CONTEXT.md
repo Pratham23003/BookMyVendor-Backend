@@ -166,3 +166,26 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/phase6_2.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (atomic booking creation, authorization, delivery/completion gating, overlapping manual approvals, concurrent approve vs reject race, expiry processing, Swagger spec).
 - **`tests/phase6_1.integration.test.ts`:** Updated teardown to remove `Booking`/`Cancellation`/`BookingStatusHistory` before `Quotation` cleanup.
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**27 / 27 Passed**).
+
+---
+
+## Phase 7.1 — Payment Infrastructure
+- **Branch:** `feat/phase-7.1-payments` (branched from `feat/phase-6.2-bookings`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `PaymentTransactionStatus`, `PaymentPurpose`, `Payment`, `PaymentAttempt`, `PaymentWebhookEvent`, and `PaymentReconciliationRecord`.
+- **`prisma/migrations/20261204130151_add_payment_infrastructure/migration.sql`:** Applied to Neon DB with financial `CHECK` constraints and partial unique index `payment_one_succeeded_advance_per_booking_idx`.
+
+### 2. New & Updated Source Files
+- **`src/integrations/payment-provider.service.ts`:** `PaymentProviderAdapter` + `dev-test` HMAC-SHA256 provider (explicitly fail-closed `503` when `NODE_ENV === 'production'` or `PAYMENT_PROVIDER=disabled`).
+- **`src/modules/payments/` & `src/modules/bookings/bookings.routes.ts`:** Implemented and documented:
+  - `POST /api/v1/bookings/:bookingId/payments/advance` (idempotent, requires `AWAITING_PAYMENT`, enforces 30m deadline)
+  - `POST /api/v1/bookings/:bookingId/payments/balance` (idempotent, prevents overpayment across pending & succeeded payments)
+  - `GET /api/v1/bookings/:bookingId/payments` & `GET /api/v1/payments/:paymentId`
+  - `POST /api/v1/webhooks/payments/:provider` (HMAC signature check, `eventId` deduplication, atomic booking confirmation on advance, late-payment reconciliation without confirming expired bookings).
+- **`src/config/env.ts`, `.env.example`, `src/app.ts`, `src/types/express.d.ts`, `src/utils/ApiError.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Updated config, rawBody capture, `503` helper, Swagger `Payments` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/payments.unit.test.ts`:** 2 unit tests (HMAC webhook signature verification & tampering rejection, payload/amount validation).
+- **`tests/phase7_1.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (advance before approval blocked, idempotent advance, invalid webhook signature `401`, duplicate webhook deduplication, partial/full balance & overpayment prevention, late payment after expiry routed to reconciliation without confirming booking, Swagger spec).
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**31 / 31 Passed**).

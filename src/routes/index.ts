@@ -11,6 +11,10 @@ import { enquiriesRouter } from '../modules/enquiries/enquiries.routes.js';
 import { adminVendorsRouter } from '../modules/enforcement/enforcement.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { messagingRouter } from '../modules/messaging/messaging.routes.js';
+import {
+  paymentsRouter,
+  paymentWebhooksRouter,
+} from '../modules/payments/payments.routes.js';
 import { quotationsRouter } from '../modules/quotations/quotations.routes.js';
 import { savedVendorsRouter } from '../modules/saved-vendors/saved-vendors.routes.js';
 import { vendorsRouter } from '../modules/vendors/vendors.routes.js';
@@ -37,5 +41,7 @@ apiV1Router.use('/enquiries', enquiriesRouter);
 apiV1Router.use('/conversations', messagingRouter);
 apiV1Router.use('/quotations', quotationsRouter);
 apiV1Router.use('/bookings', bookingsRouter);
+apiV1Router.use('/payments', paymentsRouter);
+apiV1Router.use('/webhooks', paymentWebhooksRouter);
 
 export { apiV1Router };

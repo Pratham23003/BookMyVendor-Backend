@@ -97,6 +97,8 @@ const envSchema = z.object({
   MALWARE_SCANNER_MODE: z
     .enum(['synthetic-dev', 'disabled'])
     .default('synthetic-dev'),
+  PAYMENT_PROVIDER: z.enum(['dev-test', 'disabled']).default('dev-test'),
+  PAYMENT_WEBHOOK_SECRET: z.string().trim().min(16).optional(),
   LOG_LEVEL: z
     .enum(['error', 'warn', 'info', 'http', 'debug'])
     .default('debug'),

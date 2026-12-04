@@ -14,6 +14,15 @@ import {
   rejectBooking,
 } from './bookings.controller.js';
 import {
+  initiateAdvancePayment,
+  initiateBalancePayment,
+  listBookingPayments,
+} from '../payments/payments.controller.js';
+import {
+  initiateAdvancePaymentBodySchema,
+  initiateBalancePaymentBodySchema,
+} from '../payments/payments.validator.js';
+import {
   bookingIdParamSchema,
   bookingReasonBodySchema,
   listBookingsQuerySchema,
@@ -228,6 +237,89 @@ bookingsRouter.get(
   requireAuth,
   validateRequest({ params: bookingIdParamSchema }),
   getBookingHistory
+);
+
+/**
+ * @openapi
+ * /bookings/{bookingId}/payments/advance:
+ *   post:
+ *     tags:
+ *       - Payments
+ *     summary: Initiate required advance payment for an AWAITING_PAYMENT booking
+ *     parameters:
+ *       - in: path
+ *         name: bookingId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       201:
+ *         description: Advance payment initiated
+ *       200:
+ *         description: Idempotent replay of existing advance payment order
+ *       409:
+ *         description: Booking expired or invalid status
+ */
+bookingsRouter.post(
+  '/:bookingId/payments/advance',
+  requireAuth,
+  validateRequest({
+    params: bookingIdParamSchema,
+    body: initiateAdvancePaymentBodySchema,
+  }),
+  initiateAdvancePayment
+);
+
+/**
+ * @openapi
+ * /bookings/{bookingId}/payments/balance:
+ *   post:
+ *     tags:
+ *       - Payments
+ *     summary: Initiate remaining balance payment for a CONFIRMED or IN_PROGRESS booking
+ *     parameters:
+ *       - in: path
+ *         name: bookingId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       201:
+ *         description: Balance payment initiated
+ *       400:
+ *         description: Requested amount exceeds remaining payable balance
+ *       409:
+ *         description: Booking already fully paid or invalid status
+ */
+bookingsRouter.post(
+  '/:bookingId/payments/balance',
+  requireAuth,
+  validateRequest({
+    params: bookingIdParamSchema,
+    body: initiateBalancePaymentBodySchema,
+  }),
+  initiateBalancePayment
+);
+
+/**
+ * @openapi
+ * /bookings/{bookingId}/payments:
+ *   get:
+ *     tags:
+ *       - Payments
+ *     summary: List payment transactions for a booking
+ *     parameters:
+ *       - in: path
+ *         name: bookingId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Booking payments retrieved successfully
+ */
+bookingsRouter.get(
+  '/:bookingId/payments',
+  requireAuth,
+  validateRequest({ params: bookingIdParamSchema }),
+  listBookingPayments
 );
 
 /**

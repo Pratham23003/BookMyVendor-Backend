@@ -1,7 +1,7 @@
 # BookMyVendor Backend — Phase & Task Tracker
 
-**Current Branch:** `feat/phase-6.2-bookings` (branched from `feat/phase-6.1-quotations`)  
-**Latest Applied Migration:** `20261204125419_add_booking_lifecycle`
+**Current Branch:** `feat/phase-7.1-payments` (branched from `feat/phase-6.2-bookings`)  
+**Latest Applied Migration:** `20261204130151_add_payment_infrastructure`
 
 Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
 
@@ -99,13 +99,22 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 - **Known Blockers:** None (booking confirmation requires Phase 7.1 verified advance payment)
 - **Relevant Files:** `prisma/schema.prisma`, `src/modules/bookings/*`, `src/modules/quotations/quotations.service.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/bookings.unit.test.ts`, `tests/phase6_2.integration.test.ts`
 
+### Phase 7.1 — Payment Infrastructure
+- **Objective:** Advance & remaining balance payment initiation, provider adapter (`dev-test` only; fail-closed in production), signed webhook verification, event deduplication, overpayment prevention, and late-payment reconciliation.
+- **Dependencies:** Phase 6.2
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 31/31 passing across Phases 4–7.1)
+- **Migration Status:** `20261204130151_add_payment_infrastructure` (applied)
+- **Known Blockers:** Real payment gateway selection & live credentials required for production
+- **Relevant Files:** `prisma/schema.prisma`, `src/config/env.ts`, `src/integrations/payment-provider.service.ts`, `src/modules/payments/*`, `src/modules/bookings/bookings.routes.ts`, `src/utils/ApiError.ts`, `src/app.ts`, `src/types/express.d.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/payments.unit.test.ts`, `tests/phase7_1.integration.test.ts`
+
 ---
 
 ## Remaining Phases
 
 | Phase | Objective | Dependencies | Implementation | Testing | Migration |
 |---|---|---|---|---|---|
-| Phase 7.1 | Payment Infrastructure (Advance & Balance) | Phase 6.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
+| Phase 7.2 | Cancellations & Refunds | Phase 7.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 6.1 | Customized Quotations | Phase 5.1, 5.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 6.2 | Booking Lifecycle (24h approval, 30m payment) | Phase 6.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 7.1 | Payment Infrastructure (Advance & Balance) | Phase 6.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |

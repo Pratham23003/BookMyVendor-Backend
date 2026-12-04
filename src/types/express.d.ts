@@ -22,6 +22,7 @@ declare global {
   namespace Express {
     interface Request {
       auth?: AuthenticatedContext;
+      rawBody?: string;
     }
   }
 }

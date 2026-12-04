@@ -26,7 +26,14 @@ app.use(requestLoggerMiddleware);
 // Better Auth must be mounted BEFORE express.json() in Express 5
 app.all('/api/auth/*splat', toNodeHandler(auth));
 
-app.use(express.json({ limit: '1mb' }));
+app.use(
+  express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+      (req as express.Request).rawBody = buf.toString('utf8');
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true }));
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
