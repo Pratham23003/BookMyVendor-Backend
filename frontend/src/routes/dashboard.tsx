@@ -83,24 +83,24 @@ function DashboardPage() {
           <div className="space-y-8">
             {consumerQuery.data && (
               <section>
-                <h2 className="font-serif text-2xl">Consumer Summary (Last {consumerQuery.data.periodDays} Days)</h2>
+                <h2 className="font-serif text-2xl">Consumer Summary (Last {consumerQuery.data.periodDays ?? 30} Days)</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <StatCard label="Enquiries" value={String(consumerQuery.data.enquiries.total)} />
-                  <StatCard label="Active Quotes" value={String(consumerQuery.data.quotations.activeSentCount)} />
-                  <StatCard label="Total Bookings" value={String(consumerQuery.data.bookings.total)} />
-                  <StatCard label="Net Spend" value={formatMinorInr(consumerQuery.data.spend.netSpendMinor)} />
+                  <StatCard label="Enquiries" value={String(consumerQuery.data.enquiries?.total ?? 0)} />
+                  <StatCard label="Active Quotes" value={String(consumerQuery.data.quotations?.activeSentCount ?? 0)} />
+                  <StatCard label="Total Bookings" value={String(consumerQuery.data.bookings?.total ?? 0)} />
+                  <StatCard label="Net Spend" value={formatMinorInr(consumerQuery.data.spend?.netSpendMinor ?? 0)} />
                 </div>
               </section>
             )}
 
             {vendorQuery.data && (
               <section>
-                <h2 className="font-serif text-2xl">Vendor Studio Summary — {vendorQuery.data.vendor.businessName}</h2>
+                <h2 className="font-serif text-2xl">Vendor Studio Summary — {vendorQuery.data.vendor?.businessName ?? "Studio"}</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <StatCard label="Verification" value={vendorQuery.data.vendor.verificationStatus} />
-                  <StatCard label="Vendor Bookings" value={String(vendorQuery.data.bookings.total)} />
-                  <StatCard label="Available Earnings" value={formatMinorInr(vendorQuery.data.earnings.availableNetMinor)} />
-                  <StatCard label="Settled Earnings" value={formatMinorInr(vendorQuery.data.earnings.settledNetMinor)} />
+                  <StatCard label="Verification" value={vendorQuery.data.vendor?.verificationStatus ?? "UNVERIFIED"} />
+                  <StatCard label="Vendor Bookings" value={String(vendorQuery.data.bookings?.total ?? 0)} />
+                  <StatCard label="Available Earnings" value={formatMinorInr(vendorQuery.data.earnings?.availableNetMinor ?? 0)} />
+                  <StatCard label="Settled Earnings" value={formatMinorInr(vendorQuery.data.earnings?.settledNetMinor ?? 0)} />
                 </div>
               </section>
             )}

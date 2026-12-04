@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
-import { APIError } from 'better-auth/api';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { AccountStatus, Role } from '../generated/prisma/enums.js';
 import { sendTransactionalEmail } from '../utils/email.js';
 import { prisma } from './database.js';
@@ -80,9 +80,35 @@ export const auth = betterAuth({
       path: '/',
     },
   },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === '/sign-up/email' && ctx.body?.email) {
+        const existing = await prisma.user.findUnique({
+          where: { email: String(ctx.body.email).trim().toLowerCase() },
+          select: { id: true },
+        });
+        if (existing) {
+          throw new APIError('UNPROCESSABLE_ENTITY', {
+            message: 'An account with this email already exists. Please sign in.',
+          });
+        }
+      }
+    }),
+  },
   databaseHooks: {
     user: {
       create: {
+        before: async (user) => {
+          const existing = await prisma.user.findUnique({
+            where: { email: user.email },
+            select: { id: true },
+          });
+          if (existing) {
+            throw new APIError('UNPROCESSABLE_ENTITY', {
+              message: 'An account with this email already exists. Please sign in.',
+            });
+          }
+        },
         after: async (user) => {
           await prisma.userRole.upsert({
             where: {

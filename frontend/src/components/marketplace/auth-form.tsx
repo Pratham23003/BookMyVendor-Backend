@@ -28,7 +28,7 @@ export function AuthExperience({
   initialRole: AccountRole;
 }) {
   const navigate = useNavigate();
-  const { signIn, signUp, isSigningIn, isSigningUp } = useAuth();
+  const { signIn, signUp, signOut, isSigningIn, isSigningUp } = useAuth();
   const [role, setRole] = useState<AccountRole>(initialRole);
   const [serviceCategory, setServiceCategory] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -87,7 +87,17 @@ export function AuthExperience({
         await navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/explore" });
       } else {
         await signIn({ email, password });
-        await navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/explore" });
+        if (role === "vendor") {
+          const me = await authApi.getMe();
+          if (!me.user.roles?.includes("VENDOR")) {
+            await signOut();
+            setNotice("This account is not registered as a vendor. Switch to 'I’m planning an event' to sign in.");
+            return;
+          }
+          await navigate({ to: "/vendor/dashboard" });
+        } else {
+          await navigate({ to: "/explore" });
+        }
       }
     } catch (error) {
       if (error instanceof ApiClientError) {
