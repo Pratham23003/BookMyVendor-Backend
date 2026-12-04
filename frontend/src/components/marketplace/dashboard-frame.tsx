@@ -8,6 +8,7 @@ import {
   ChartNoAxesCombined,
   ClipboardList,
   Heart,
+  Home,
   LayoutDashboard,
   MessageCircle,
   MessageSquareText,
@@ -54,15 +55,38 @@ export function DashboardFrame({
   const [activeView, setActiveView] = useState("Overview");
   const items = role === "vendor" ? vendorItems : consumerItems;
   const roleLabel = role === "vendor" ? "Vendor studio" : "Your celebrations";
+  const accountName = role === "vendor" ? "The Wed Story" : "Ananya Kapoor";
+  const initials = role === "vendor" ? "WS" : "AK";
 
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between border-b border-border bg-card px-4 sm:px-7">
         <div className="flex items-center gap-4"><BrandMark compact /><span className="hidden border-l border-border pl-4 text-sm text-muted-foreground sm:block">{roleLabel}</span></div>
-        <div className="flex items-center gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Button variant="outline" size="sm" className="h-9 gap-1.5" asChild>
+            <Link to="/">
+              <Home className="size-4" />
+              <span>Home</span>
+            </Link>
+          </Button>
           <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex"><span className="size-2 rounded-full bg-accent" /> Demo data</span>
           <Button variant="ghost" size="icon" aria-label="Notifications"><Bell className="size-4" /></Button>
-          <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">{role === "vendor" ? "SW" : "AK"}</span>
+          <div className="group relative">
+            <Link
+              to="/vendor/profile"
+              title={`${accountName} — Profile management`}
+              aria-label={`Signed in as ${accountName} — open profile management`}
+              className="flex size-9 items-center justify-center rounded-full border border-border bg-secondary text-sm font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+            >
+              {initials}
+            </Link>
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute right-0 top-full z-50 mt-2 whitespace-nowrap rounded-md bg-foreground px-2.5 py-1 text-xs font-medium text-background opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+            >
+              {accountName} · Profile
+            </span>
+          </div>
         </div>
       </header>
       <div className="mx-auto grid max-w-[1600px] md:min-h-[calc(100vh-68px)] md:grid-cols-[230px_minmax(0,1fr)]">
