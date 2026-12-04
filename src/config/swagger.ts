@@ -88,6 +88,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Composite vendor reputation scores, tiers, snapshot history, and discovery ranking',
       },
       {
+        name: 'Trust & Safety',
+        description: 'Content abuse reports, booking disputes with evidence and settlement hold, and enforcement appeals',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

@@ -1,7 +1,7 @@
 # BookMyVendor Backend — Phase & Task Tracker
 
-**Current Branch:** `feat/phase-8.2-reputation-ranking` (branched from `feat/phase-8.1-reviews`)  
-**Latest Applied Migration:** `20261204135737_add_reputation_and_ranking`
+**Current Branch:** `feat/phase-8.3-disputes-reports-appeals` (branched from `feat/phase-8.2-reputation-ranking`)  
+**Latest Applied Migration:** `20261204140714_add_reports_disputes_appeals`
 
 Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
 
@@ -144,13 +144,21 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 - **Known Blockers:** None
 - **Relevant Files:** `prisma/schema.prisma`, `src/config/discovery.ts`, `src/modules/reputation/*`, `src/modules/discovery/*`, `src/modules/reviews/reviews.service.ts`, `src/modules/bookings/bookings.service.ts`, `src/modules/enforcement/enforcement.service.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/reputation.unit.test.ts`, `tests/phase8_2.integration.test.ts`
 
+### Phase 8.3 — Reports, Disputes & Appeals
+- **Objective:** Abuse/policy content reporting (`ContentReport`), booking disputes with evidence submission & automatic settlement hold freeze (`Dispute`, `DisputeEvidence`), consumer-favor earning reversal, and vendor enforcement appeals (`EnforcementAppeal`) with automatic penalty revocation & reinstatement on approval.
+- **Dependencies:** Phase 3.4, 6.2, 7.1
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 50/50 passing across Phases 4–8.3)
+- **Migration Status:** `20261204140714_add_reports_disputes_appeals` (applied)
+- **Known Blockers:** None
+- **Relevant Files:** `prisma/schema.prisma`, `src/modules/disputes/*`, `src/modules/settlements/settlements.service.ts`, `src/modules/bookings/bookings.routes.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/disputes.unit.test.ts`, `tests/phase8_3.integration.test.ts`
+
 ---
 
 ## Remaining Phases
 
 | Phase | Objective | Dependencies | Implementation | Testing | Migration |
 |---|---|---|---|---|---|
-| Phase 8.3 | Reports, Disputes & Appeals | Phase 3.4, 6.2, 7.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.4 | Notifications | Phase 5.1–8.3 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.5 | Dashboard APIs (Consumer, Vendor, Admin) | Phase 4–8.4 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 9 | Security Hardening, E2E & Production Readiness | Phase 4–8.5 | `NOT_STARTED` | `NOT_STARTED` | N/A |

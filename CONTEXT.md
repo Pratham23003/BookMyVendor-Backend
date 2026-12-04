@@ -295,3 +295,27 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/reputation.unit.test.ts`:** 3 unit tests (cold-start neutral 50 baseline & 1-review smoothing, `TOP_RATED` + penalty deduction math, `computeVendorRanking` reputation integration).
 - **`tests/phase8_2.integration.test.ts`:** 1 live integration test against Neon DB & Express app (automatic recomputation after completion/review, public & vendor reputation endpoints, `recommended`/`top_rated`/`minRating` ranking, `RANKING_PENALTY` issue/revoke rank inversion & recovery, admin recompute + Swagger spec).
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**47 / 47 Passed** across 20 suites).
+
+---
+
+## Phase 8.3 — Reports, Disputes & Appeals
+- **Branch:** `feat/phase-8.3-disputes-reports-appeals` (branched from `feat/phase-8.2-reputation-ranking`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `ReportTargetType`, `ReportReason`, `ReportStatus`, `DisputeStatus`, `AppealStatus`, `ContentReport`, `Dispute` (`disputeReference` unique), `DisputeEvidence`, and `EnforcementAppeal`.
+- **`prisma/migrations/20261204140714_add_reports_disputes_appeals/migration.sql`:** Applied to Neon DB.
+
+### 2. New & Updated Source Files
+- **`src/modules/disputes/`:**
+  - `disputes.utils.ts`: `DSP-YYYYMMDD-XXXXXXXX` reference generator and disputable/active/terminal status helpers.
+  - `disputes.validator.ts`, `disputes.repository.ts`, `disputes.service.ts`, `disputes.controller.ts`, `disputes.routes.ts`: Implemented and documented:
+    - Reports: `POST /api/v1/reports`, `GET /api/v1/reports/me`, `GET /api/v1/admin/reports`, `POST /api/v1/admin/reports/:reportId/resolve`
+    - Disputes: `POST /api/v1/bookings/:bookingId/disputes`, `GET /api/v1/disputes/me`, `GET /api/v1/disputes/:disputeId`, `POST /api/v1/disputes/:disputeId/evidence`, `GET /api/v1/admin/disputes`, `POST /api/v1/admin/disputes/:disputeId/resolve` (supports consumer-favor `VendorEarning` reversal + reputation refresh + `AuditLog`)
+    - Appeals: `POST/GET /api/v1/vendors/me/appeals`, `GET /api/v1/admin/appeals`, `POST /api/v1/admin/appeals/:appealId/review` (auto-revokes penalty & reinstates suspended vendor on approval + `AuditLog`)
+- **`src/modules/settlements/settlements.service.ts`:** Freezes payout initiation (`409 Conflict`) for any earning tied to a booking with an active dispute.
+- **`src/modules/bookings/bookings.routes.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Wired routes, Swagger `Trust & Safety` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/disputes.unit.test.ts`:** 2 unit tests (dispute reference format & state helpers, Zod validation for reports & disputes).
+- **`tests/phase8_3.integration.test.ts`:** 1 live integration test against Neon DB & Express app (self-report block, duplicate report block, admin resolution, dispute opening & evidence submission, settlement freeze `409`, admin dispute resolution reversing earning, suspended vendor appeal & auto-reinstatement on approval, Swagger spec).
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**50 / 50 Passed** across 22 suites).

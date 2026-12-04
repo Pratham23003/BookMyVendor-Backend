@@ -21,6 +21,13 @@ import {
   publicVendorReputationRouter,
 } from '../modules/reputation/reputation.routes.js';
 import {
+  adminAppealsRouter,
+  adminDisputesRouter,
+  adminReportsRouter,
+  disputesRouter,
+  reportsRouter,
+} from '../modules/disputes/disputes.routes.js';
+import {
   adminReviewsRouter,
   publicVendorReviewsRouter,
   reviewsRouter,
@@ -64,7 +71,12 @@ apiV1Router.use('/bookings', bookingsRouter);
 apiV1Router.use('/payments', paymentsRouter);
 apiV1Router.use('/refunds', refundsRouter);
 apiV1Router.use('/reviews', reviewsRouter);
+apiV1Router.use('/reports', reportsRouter);
+apiV1Router.use('/disputes', disputesRouter);
 apiV1Router.use('/admin/reviews', adminReviewsRouter);
+apiV1Router.use('/admin/reports', adminReportsRouter);
+apiV1Router.use('/admin/disputes', adminDisputesRouter);
+apiV1Router.use('/admin/appeals', adminAppealsRouter);
 apiV1Router.use('/admin/bookings', adminBookingsRouter);
 apiV1Router.use('/admin/platform-settings', adminPlatformSettingsRouter);
 apiV1Router.use('/admin/earnings', adminEarningsRouter);

@@ -8,6 +8,7 @@ import {
 import { paymentProviderService } from '../../integrations/payment-provider.service.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { auditService } from '../audit/audit.service.js';
+import { disputesRepository } from '../disputes/disputes.repository.js';
 import { settlementsRepository } from './settlements.repository.js';
 import {
   computeCommissionAndNet,
@@ -294,6 +295,17 @@ export const settlementsService = {
       if (availableEarnings.length === 0) {
         throw ApiError.conflict(
           'No available earnings found for this vendor'
+        );
+      }
+
+      const disputedBookingIds =
+        await disputesRepository.findActiveDisputedBookingIds(
+          availableEarnings.map((e) => e.bookingId),
+          tx
+        );
+      if (disputedBookingIds.length > 0) {
+        throw ApiError.conflict(
+          'One or more earnings belong to bookings with active disputes and cannot be settled until resolved'
         );
       }
 

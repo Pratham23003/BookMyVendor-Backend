@@ -16,6 +16,7 @@ import {
 } from '../settlements/settlements.routes.js';
 import { vendorReviewsRouter } from '../reviews/reviews.routes.js';
 import { vendorReputationRouter } from '../reputation/reputation.routes.js';
+import { vendorAppealsRouter } from '../disputes/disputes.routes.js';
 import { vendorVerificationRouter } from '../verification/verification.routes.js';
 import {
   deleteVendorCover,
@@ -259,5 +260,6 @@ vendorsRouter.use('/me/earnings', vendorEarningsRouter);
 vendorsRouter.use('/me/settlements', vendorSettlementsRouter);
 vendorsRouter.use('/me/reviews', vendorReviewsRouter);
 vendorsRouter.use('/me/reputation', vendorReputationRouter);
+vendorsRouter.use('/me/appeals', vendorAppealsRouter);
 
 export { vendorsRouter };

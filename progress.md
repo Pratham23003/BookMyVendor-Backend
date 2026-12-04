@@ -185,6 +185,13 @@ All checks below were executed after the final code edits:
    - Wired automatic transactional reputation recomputation into `reviewsService` (create/edit/moderate), `bookingsService` (completion / vendor cancellation), and `enforcementService` (ranking penalty issue/revoke).
    - Upgraded `src/config/discovery.ts` and `src/modules/discovery/*` (`45/20/10/25` weights integrating `reputationScore`, `minRating` filter, `top_rated` / `most_reviewed` sorts, and public `reputationScore`/`reputationTier` fields).
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (47/47 passing across Phases 4–8.2).
-16. **Remaining Marketplace Phases (Pending — Next: Phase 8.3):**
-   - Phase 8.3: Reports, Disputes & Appeals.
-   - Later phases: Notifications, dashboard APIs, and production hardening.
+16. **Phase 8.3 — Reports, Disputes & Appeals (Completed & Verified):**
+   - Branch: `feat/phase-8.3-disputes-reports-appeals` (branched from `feat/phase-8.2-reputation-ranking`). Added `ReportTargetType`, `ReportReason`, `ReportStatus`, `DisputeStatus`, `AppealStatus`, `ContentReport`, `Dispute`, `DisputeEvidence`, and `EnforcementAppeal` via migration `20261204140714_add_reports_disputes_appeals`.
+   - Implemented `src/modules/disputes/` covering:
+     - Content/Abuse Reports (`POST /api/v1/reports`, `GET /api/v1/reports/me`, `GET /api/v1/admin/reports`, `POST /api/v1/admin/reports/:reportId/resolve`) with target existence, self-report prevention, duplicate active report prevention, and `AuditLog`.
+     - Booking Disputes (`POST /api/v1/bookings/:bookingId/disputes`, `GET /api/v1/disputes/me`, `GET /api/v1/disputes/:disputeId`, `POST /api/v1/disputes/:disputeId/evidence`, `GET /api/v1/admin/disputes`, `POST /api/v1/admin/disputes/:disputeId/resolve`) with settlement hold (`settlementsService.createAndInitiateSettlement` rejects disputed bookings with `409`), consumer-favor `VendorEarning` reversal, and reputation refresh.
+     - Vendor Enforcement Appeals (`POST/GET /api/v1/vendors/me/appeals`, `GET /api/v1/admin/appeals`, `POST /api/v1/admin/appeals/:appealId/review`) with automatic penalty revocation and suspension reinstatement upon admin approval.
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (50/50 passing across Phases 4–8.3).
+17. **Remaining Marketplace Phases (Pending — Next: Phase 8.4):**
+   - Phase 8.4: Notifications.
+   - Later phases: Dashboard APIs (`8.5`) and Security Hardening / Production Readiness (`9`).

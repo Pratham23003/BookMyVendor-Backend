@@ -218,6 +218,14 @@ model User {
   initiatedSettlements  Settlement[]           @relation("SettlementInitiator")
   writtenReviews        Review[]               @relation("ConsumerReviews")
   moderatedReviews      Review[]               @relation("ReviewModerator")
+  submittedReports      ContentReport[]        @relation("ReportSubmitter")
+  reviewedReports       ContentReport[]        @relation("ReportReviewer")
+  openedDisputes        Dispute[]              @relation("DisputeOpener")
+  respondentDisputes    Dispute[]              @relation("DisputeRespondent")
+  resolvedDisputes      Dispute[]              @relation("DisputeResolver")
+  submittedEvidence     DisputeEvidence[]      @relation("EvidenceSubmitter")
+  submittedAppeals      EnforcementAppeal[]    @relation("AppealSubmitter")
+  reviewedAppeals       EnforcementAppeal[]    @relation("AppealReviewer")
 
   @@map("user")
 }
@@ -315,7 +323,7 @@ model Vendor {
   reputationTier      ReputationTier           @default(NEW)
   reputationUpdatedAt DateTime?
   createdAt           DateTime                 @default(now())
-  updatedAt          DateTime                 @updatedAt
+  updatedAt           DateTime                 @updatedAt
 
   owner         User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   services      Service[]
@@ -333,6 +341,7 @@ model Vendor {
   settlements         Settlement[]               @relation("VendorSettlements")
   reviews             Review[]                   @relation("VendorReviews")
   reputationSnapshots VendorReputationSnapshot[] @relation("VendorReputationSnapshots")
+  appeals             EnforcementAppeal[]        @relation("VendorAppeals")
 
   @@index([city, state])
   @@index([verificationStatus, isPublished, operationalStatus])
@@ -518,6 +527,7 @@ model VendorPenalty {
   vendor    Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   issuedBy  User   @relation("PenaltyIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
   revokedBy User?  @relation("PenaltyRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  appeals   EnforcementAppeal[] @relation("PenaltyAppeals")
 
   @@index([vendorId, revokedAt, expiresAt])
   @@index([vendorId, penaltyType])
@@ -797,6 +807,7 @@ model Booking {
   refunds         Refund[]
   earning         VendorEarning?
   review          Review?
+  disputes        Dispute[]
 
   @@index([consumerId, status, createdAt])
   @@index([vendorId, status, createdAt])
@@ -1125,4 +1136,139 @@ model VendorReputationSnapshot {
 
   @@index([vendorId, computedAt])
   @@map("vendor_reputation_snapshot")
+}
+
+enum ReportTargetType {
+  VENDOR
+  USER
+  REVIEW
+  MESSAGE
+  BOOKING
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  FRAUD_OR_SCAM
+  OFF_PLATFORM_SOLICITATION
+  INAPPROPRIATE_CONTENT
+  MISREPRESENTATION
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED_ACTION_TAKEN
+  DISMISSED
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  AWAITING_EVIDENCE
+  RESOLVED_FAVOR_CONSUMER
+  RESOLVED_FAVOR_VENDOR
+  RESOLVED_SPLIT
+  DISMISSED
+}
+
+enum AppealStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model ContentReport {
+  id              String           @id @default(uuid(7))
+  reporterId      String
+  targetType      ReportTargetType
+  targetId        String
+  reason          ReportReason
+  description     String
+  evidenceUrls    Json?
+  status          ReportStatus     @default(OPEN)
+  reviewedById    String?
+  resolutionNotes String?
+  reviewedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  reporter   User  @relation("ReportSubmitter", fields: [reporterId], references: [id], onDelete: Restrict)
+  reviewedBy User? @relation("ReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([reporterId, targetType, targetId])
+  @@index([status, createdAt])
+  @@map("content_report")
+}
+
+model Dispute {
+  id                  String        @id @default(uuid(7))
+  disputeReference    String        @unique
+  bookingId           String
+  openedById          String
+  respondentId        String
+  initiatorRole       String
+  category            String
+  summary             String
+  description         String
+  disputedAmountMinor Int?
+  status              DisputeStatus @default(OPEN)
+  resolvedById        String?
+  resolutionNotes     String?
+  outcomeAction       String?
+  resolvedAt          DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  booking    Booking           @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  openedBy   User              @relation("DisputeOpener", fields: [openedById], references: [id], onDelete: Restrict)
+  respondent User              @relation("DisputeRespondent", fields: [respondentId], references: [id], onDelete: Restrict)
+  resolvedBy User?             @relation("DisputeResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  evidences  DisputeEvidence[]
+
+  @@index([bookingId, status])
+  @@index([openedById, createdAt])
+  @@index([status, createdAt])
+  @@map("dispute")
+}
+
+model DisputeEvidence {
+  id            String   @id @default(uuid(7))
+  disputeId     String
+  submittedById String
+  note          String
+  attachments   Json?
+  createdAt     DateTime @default(now())
+
+  dispute     Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  submittedBy User    @relation("EvidenceSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+
+  @@index([disputeId, createdAt])
+  @@map("dispute_evidence")
+}
+
+model EnforcementAppeal {
+  id              String       @id @default(uuid(7))
+  vendorId        String
+  appellantId     String
+  penaltyId       String?
+  reason          String
+  supportingNotes String?
+  status          AppealStatus @default(PENDING)
+  reviewedById    String?
+  decisionNotes   String?
+  reviewedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  vendor     Vendor         @relation("VendorAppeals", fields: [vendorId], references: [id], onDelete: Cascade)
+  appellant  User           @relation("AppealSubmitter", fields: [appellantId], references: [id], onDelete: Restrict)
+  penalty    VendorPenalty? @relation("PenaltyAppeals", fields: [penaltyId], references: [id], onDelete: SetNull)
+  reviewedBy User?          @relation("AppealReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([vendorId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("enforcement_appeal")
 }

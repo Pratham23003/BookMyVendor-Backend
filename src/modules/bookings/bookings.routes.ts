@@ -29,6 +29,8 @@ import {
 import { initiateRefundBodySchema } from '../refunds/refunds.validator.js';
 import { createBookingReview } from '../reviews/reviews.controller.js';
 import { createReviewBodySchema } from '../reviews/reviews.validator.js';
+import { openBookingDispute } from '../disputes/disputes.controller.js';
+import { openDisputeBodySchema } from '../disputes/disputes.validator.js';
 import {
   bookingIdParamSchema,
   bookingReasonBodySchema,
@@ -406,6 +408,32 @@ bookingsRouter.post(
     body: createReviewBodySchema,
   }),
   createBookingReview
+);
+
+/**
+ * @openapi
+ * /bookings/{bookingId}/disputes:
+ *   post:
+ *     tags:
+ *       - Trust & Safety
+ *     summary: Open a booking dispute as the consumer or assigned vendor
+ *     parameters:
+ *       - in: path
+ *         name: bookingId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       201:
+ *         description: Dispute opened successfully
+ */
+bookingsRouter.post(
+  '/:bookingId/disputes',
+  requireAuth,
+  validateRequest({
+    params: bookingIdParamSchema,
+    body: openDisputeBodySchema,
+  }),
+  openBookingDispute
 );
 
 /**
