@@ -52,7 +52,24 @@ export async function apiFetch<T = unknown>(
 export async function getSession(): Promise<SessionPayload> {
   try {
     const data = await apiFetch<SessionPayload>("/api/auth/get-session");
-    return data && data.user ? data : null;
+    if (!data || !data.user) return null;
+    try {
+      const me = await apiFetch<{ data?: { roles?: string[]; role?: string } }>("/api/v1/auth/me");
+      const roles = me?.data?.roles;
+      const resolvedRole =
+        me?.data?.role ??
+        (Array.isArray(roles) && roles.includes("VENDOR")
+          ? "VENDOR"
+          : Array.isArray(roles) && roles.includes("ADMIN")
+            ? "ADMIN"
+            : "CONSUMER");
+      return {
+        ...data,
+        user: { ...data.user, role: resolvedRole },
+      };
+    } catch {
+      return data;
+    }
   } catch {
     return null;
   }

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import authCoupleHero from "@/assets/auth-couple-hero.jpg";
+import { refreshSession } from "@/hooks/use-session";
 import { onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
 import {
   Select,
@@ -66,11 +67,14 @@ export function AuthExperience({
         toast.success(msg, { duration: 4500 });
         setNotice(msg);
         window.setTimeout(() => {
-          void navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/" });
+          void refreshSession().finally(() => {
+            void navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/" });
+          });
         }, 4500);
         return;
       }
       await signInEmail({ email, password });
+      await refreshSession();
       void navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/" });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Authentication failed. Please try again.");
@@ -126,7 +130,7 @@ export function AuthExperience({
               variant="ghost"
               className={`h-10 rounded-sm transition-all duration-200 ${
                 role === "consumer"
-                  ? "bg-foreground text-background shadow-sm hover:bg-foreground/95 hover:text-background font-semibold"
+                  ? "bg-primary text-primary-foreground shadow-sm hover:bg-primary/95 hover:text-primary-foreground font-semibold"
                   : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
               }`}
               onClick={() => setRole("consumer")}
@@ -139,7 +143,7 @@ export function AuthExperience({
               variant="ghost"
               className={`h-10 rounded-sm transition-all duration-200 ${
                 role === "vendor"
-                  ? "bg-foreground text-background shadow-sm hover:bg-foreground/95 hover:text-background font-semibold"
+                  ? "bg-primary text-primary-foreground shadow-sm hover:bg-primary/95 hover:text-primary-foreground font-semibold"
                   : "text-muted-foreground hover:bg-background/60 hover:text-foreground"
               }`}
               onClick={() => setRole("vendor")}
