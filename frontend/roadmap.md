@@ -1,0 +1,4 @@
+- [ ] Establish the BookMyVendor design system and shared marketplace UI.
+- [ ] Build the consumer discovery, profile, and onboarding flows.
+- [ ] Build the vendor and consumer preview dashboards plus messaging.
+- [ ] Verify routes, search/filter behavior, and mobile layouts; confirm no backend behavior was added.

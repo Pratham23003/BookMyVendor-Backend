@@ -1,0 +1,188 @@
+import { useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Flower2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import eventTeamHero from "@/assets/event-team-hero.jpg";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { vendorCategories } from "@/lib/marketplace-data";
+
+type AccountRole = "consumer" | "vendor";
+
+export function AuthExperience({
+  mode,
+  initialRole,
+}: {
+  mode: "register" | "login";
+  initialRole: AccountRole;
+}) {
+  const [role, setRole] = useState<AccountRole>(initialRole);
+  const [serviceCategory, setServiceCategory] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [notice, setNotice] = useState("");
+  const registering = mode === "register";
+
+  function submitForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+
+    if (registering && formData.get("password") !== formData.get("confirmPassword")) {
+      setNotice("Those passwords do not match. Please check and try again.");
+      return;
+    }
+    if (registering && role === "vendor" && !serviceCategory) {
+      setNotice("Choose a service category to continue.");
+      return;
+    }
+
+    setNotice("This is a frontend preview. Your account is not being created yet.");
+  }
+
+  return (
+    <main className="min-h-screen bg-background lg:grid lg:grid-cols-[1.05fr_0.95fr]">
+      <section className="relative hidden min-h-screen overflow-hidden bg-secondary lg:block">
+        <img
+          src={eventTeamHero}
+          alt="An event planner and vendor preparing a celebration together"
+          className="absolute inset-0 size-full object-cover object-[62%_50%]"
+        />
+        <div className="absolute inset-0 bg-foreground/30" />
+        <div className="absolute left-10 top-8 z-10"><Link to="/" className="inline-flex items-center gap-2 text-sm text-card"><ArrowLeft className="size-4" /> Back to BookMyVendor</Link></div>
+        <div className="absolute inset-x-10 bottom-12 z-10 max-w-xl text-card">
+          <span className="mb-5 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em]"><Flower2 className="size-4" /> For the days worth remembering</span>
+          <h1 className="font-serif text-5xl leading-[1.05]">Good people make unforgettable days.</h1>
+          <p className="mt-4 max-w-md text-base leading-7 text-card/85">Meet the event professionals who will make your celebration feel unmistakably yours.</p>
+        </div>
+      </section>
+
+      <section className="flex min-h-screen flex-col px-5 py-5 sm:px-10 lg:px-14">
+        <div className="flex items-center justify-between lg:hidden">
+          <Link to="/" className="font-serif text-xl font-semibold">BookMy<span className="text-primary">Vendor</span></Link>
+          <Button variant="ghost" size="sm" asChild><Link to="/">Back to site</Link></Button>
+        </div>
+        <div className="mx-auto flex w-full max-w-[470px] flex-1 flex-col justify-center py-12">
+          <div className="mb-7">
+            <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">{registering ? "A thoughtful place to begin" : "Welcome back"}</p>
+            <h2 className="mt-3 font-serif text-4xl font-medium text-foreground">{registering ? (role === "vendor" ? "Join as a vendor" : "Make room for good things.") : "Good to see you again."}</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{registering ? "Create your account and find your place in the celebration." : "Sign in to pick up where you left off."}</p>
+          </div>
+
+          <div className="mb-6 grid grid-cols-2 border border-border p-1">
+            <Button
+              type="button"
+              variant={role === "consumer" ? "secondary" : "ghost"}
+              className="h-10"
+              onClick={() => setRole("consumer")}
+              aria-pressed={role === "consumer"}
+            >
+              I’m planning an event
+            </Button>
+            <Button
+              type="button"
+              variant={role === "vendor" ? "secondary" : "ghost"}
+              className="h-10"
+              onClick={() => setRole("vendor")}
+              aria-pressed={role === "vendor"}
+            >
+              I’m a vendor
+            </Button>
+          </div>
+
+          <form className="space-y-4" onSubmit={submitForm}>
+            {registering && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="fullName">{role === "vendor" ? "Owner name" : "Full name"}</Label>
+                  <Input id="fullName" name="fullName" autoComplete="name" placeholder="Your name" required />
+                </div>
+                {role === "vendor" && (
+                  <div className="space-y-2">
+                    <Label htmlFor="businessName">Business name</Label>
+                    <Input id="businessName" name="businessName" autoComplete="organization" placeholder="Your studio or business" required />
+                  </div>
+                )}
+              </>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="email">Email address</Label>
+              <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
+            </div>
+            {registering && role === "vendor" && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone number</Label>
+                  <Input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="+91 98765 43210" required />
+                </div>
+                <div className="space-y-2">
+                  <Label>Service category</Label>
+                  <Select value={serviceCategory} onValueChange={setServiceCategory}>
+                    <SelectTrigger aria-label="Service category" className="h-11"><SelectValue placeholder="Choose a category" /></SelectTrigger>
+                    <SelectContent>
+                      {vendorCategories.map((category) => <SelectItem key={category} value={category}>{category}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={registering ? "new-password" : "current-password"}
+                  placeholder="At least 8 characters"
+                  minLength={8}
+                  required
+                  className="h-11 pr-11"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-1 top-1/2 size-9 -translate-y-1/2"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((value) => !value)}
+                >
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </Button>
+              </div>
+            </div>
+            {registering && (
+              <div className="space-y-2">
+                <Label htmlFor="confirmPassword">Confirm password</Label>
+                <Input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Enter your password again" minLength={8} required />
+              </div>
+            )}
+            {notice && <p role="status" className="border border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">{notice}</p>}
+            <Button type="submit" className="mt-2 h-12 w-full">
+              {registering ? "Create account" : "Sign in"}<ArrowRight className="size-4" />
+            </Button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            {registering ? "Already have an account?" : "New to BookMyVendor?"}{" "}
+            <Link to={registering ? "/login" : role === "vendor" ? "/join/vendor" : "/join"} className="font-semibold text-primary hover:underline">
+              {registering ? "Log in" : "Create an account"}
+            </Link>
+          </p>
+          {registering && role === "vendor" && (
+            <Link to="/vendor/dashboard" className="mt-4 inline-flex items-center justify-center gap-2 text-sm font-semibold text-primary hover:underline">
+              Explore the vendor studio preview <ArrowRight className="size-4" />
+            </Link>
+          )}
+          <p className="mt-8 text-center text-xs leading-5 text-muted-foreground">By continuing, you agree to our Terms of Service and Privacy Policy.</p>
+        </div>
+      </section>
+    </main>
+  );
+}
