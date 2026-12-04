@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { prisma } from '../../config/database.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import {
+  NotificationCategory,
   SettlementStatus,
   VendorEarningStatus,
 } from '../../generated/prisma/enums.js';
@@ -9,6 +10,7 @@ import { paymentProviderService } from '../../integrations/payment-provider.serv
 import { ApiError } from '../../utils/ApiError.js';
 import { auditService } from '../audit/audit.service.js';
 import { disputesRepository } from '../disputes/disputes.repository.js';
+import { notificationsService } from '../notifications/notifications.service.js';
 import { settlementsRepository } from './settlements.repository.js';
 import {
   computeCommissionAndNet,
@@ -596,12 +598,27 @@ export const settlementsService = {
   },
 
   async completeSettlement(adminUserId: string, settlementId: string) {
-    return prisma.$transaction((tx) =>
+    const result = await prisma.$transaction((tx) =>
       this.completeSettlementTx(tx, {
         settlementId,
         actorUserId: adminUserId,
       })
     );
+
+    if (!result.idempotentReplay) {
+      await notificationsService.notifyUserSafely({
+        userId: result.settlement.vendor.ownerId,
+        category: NotificationCategory.SETTLEMENT,
+        type: 'SETTLEMENT_COMPLETED',
+        title: `Settlement ${result.settlement.settlementReference} Completed`,
+        body: `Your payout of ${(result.settlement.netPayoutMinor / 100).toFixed(2)} ${result.settlement.currency} has been settled.`,
+        actionUrl: `/vendors/me/settlements/${result.settlement.id}`,
+        entityType: 'Settlement',
+        entityId: result.settlement.id,
+      });
+    }
+
+    return result;
   },
 
   async failSettlement(

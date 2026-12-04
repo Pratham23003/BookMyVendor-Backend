@@ -3,6 +3,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import {
   AppealStatus,
   DisputeStatus,
+  NotificationCategory,
   ReportStatus,
   ReportTargetType,
   Role,
@@ -12,6 +13,7 @@ import {
 import { ApiError } from '../../utils/ApiError.js';
 import { auditService } from '../audit/audit.service.js';
 import { enforcementService } from '../enforcement/enforcement.service.js';
+import { notificationsService } from '../notifications/notifications.service.js';
 import { reputationService } from '../reputation/reputation.service.js';
 import { settlementsService } from '../settlements/settlements.service.js';
 import { disputesRepository } from './disputes.repository.js';
@@ -220,7 +222,7 @@ export const disputesService = {
     bookingId: string,
     input: OpenDisputeInput
   ) {
-    return prisma.$transaction(async (tx) => {
+    const dispute = await prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
         include: {
@@ -285,6 +287,19 @@ export const disputesService = {
 
       return disputesRepository.findDisputeById(created.id, tx);
     });
+
+    await notificationsService.notifyUserSafely({
+      userId: dispute!.respondentId,
+      category: NotificationCategory.DISPUTE,
+      type: 'DISPUTE_OPENED',
+      title: `Dispute ${dispute!.disputeReference} Opened`,
+      body: dispute!.summary,
+      actionUrl: `/disputes/${dispute!.id}`,
+      entityType: 'Dispute',
+      entityId: dispute!.id,
+    });
+
+    return dispute;
   },
 
   async listMyDisputes(userId: string, query: ListDisputesQuery) {
@@ -379,7 +394,7 @@ export const disputesService = {
     disputeId: string,
     input: ResolveDisputeInput
   ) {
-    return prisma.$transaction(async (tx) => {
+    const updated = await prisma.$transaction(async (tx) => {
       const existing = await disputesRepository.findDisputeById(disputeId, tx);
       if (!existing) {
         throw ApiError.notFound('Dispute not found');
@@ -438,6 +453,24 @@ export const disputesService = {
 
       return disputesRepository.findDisputeById(existing.id, tx);
     });
+
+    for (const participantId of [
+      updated!.openedById,
+      updated!.respondentId,
+    ]) {
+      await notificationsService.notifyUserSafely({
+        userId: participantId,
+        category: NotificationCategory.DISPUTE,
+        type: 'DISPUTE_RESOLVED',
+        title: `Dispute ${updated!.disputeReference} Updated: ${updated!.status}`,
+        body: input.resolutionNotes,
+        actionUrl: `/disputes/${updated!.id}`,
+        entityType: 'Dispute',
+        entityId: updated!.id,
+      });
+    }
+
+    return updated;
   },
 
   // ---------------- APPEALS ----------------
@@ -531,7 +564,7 @@ export const disputesService = {
     appealId: string,
     input: ReviewAppealInput
   ) {
-    return prisma.$transaction(async (tx) => {
+    const updated = await prisma.$transaction(async (tx) => {
       const existing = await disputesRepository.findAppealById(appealId, tx);
       if (!existing) {
         throw ApiError.notFound('Appeal not found');
@@ -615,5 +648,18 @@ export const disputesService = {
 
       return disputesRepository.findAppealById(existing.id, tx);
     });
+
+    await notificationsService.notifyUserSafely({
+      userId: updated!.appellantId,
+      category: NotificationCategory.APPEAL,
+      type: 'APPEAL_REVIEWED',
+      title: `Enforcement Appeal ${updated!.status}`,
+      body: input.decisionNotes,
+      actionUrl: '/vendors/me/appeals',
+      entityType: 'EnforcementAppeal',
+      entityId: updated!.id,
+    });
+
+    return updated;
   },
 };

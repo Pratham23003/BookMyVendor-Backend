@@ -92,6 +92,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Content abuse reports, booking disputes with evidence and settlement hold, and enforcement appeals',
       },
       {
+        name: 'Notifications',
+        description: 'In-app & email notifications, real-time unread tracking, channel preferences, and admin announcements',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

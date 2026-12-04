@@ -1,10 +1,12 @@
 import {
   AccountStatus,
   EnquiryStatus,
+  NotificationCategory,
   VendorOperationalStatus,
   VendorVerificationStatus,
 } from '../../generated/prisma/enums.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { notificationsService } from '../notifications/notifications.service.js';
 import { vendorsRepository } from '../vendors/vendors.repository.js';
 import { enquiriesRepository } from './enquiries.repository.js';
 import type {
@@ -126,6 +128,17 @@ export const enquiriesService = {
       },
       consumerId,
       vendorId: vendor.id,
+    });
+
+    await notificationsService.notifyUserSafely({
+      userId: vendor.ownerId,
+      category: NotificationCategory.ENQUIRY,
+      type: 'ENQUIRY_CREATED',
+      title: `New Enquiry: ${created.eventType}`,
+      body: `A new enquiry for ${created.eventCity} was submitted.`,
+      actionUrl: `/vendors/me/enquiries/${created.id}`,
+      entityType: 'Enquiry',
+      entityId: created.id,
     });
 
     return sanitizeEnquiry(created);

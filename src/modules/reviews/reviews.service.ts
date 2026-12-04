@@ -1,8 +1,13 @@
 import { prisma } from '../../config/database.js';
-import { BookingStatus, ReviewStatus } from '../../generated/prisma/enums.js';
+import {
+  BookingStatus,
+  NotificationCategory,
+  ReviewStatus,
+} from '../../generated/prisma/enums.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { auditService } from '../audit/audit.service.js';
 import { discoveryRepository } from '../discovery/discovery.repository.js';
+import { notificationsService } from '../notifications/notifications.service.js';
 import { reputationService } from '../reputation/reputation.service.js';
 import { reviewsRepository } from './reviews.repository.js';
 import type {
@@ -21,7 +26,7 @@ export const reviewsService = {
     bookingId: string,
     input: CreateReviewInput
   ) {
-    return prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
         select: {
@@ -77,6 +82,19 @@ export const reviewsService = {
         vendorAggregate: aggregate,
       };
     });
+
+    await notificationsService.notifyUserSafely({
+      userId: result.review.vendor.ownerId,
+      category: NotificationCategory.REVIEW,
+      type: 'REVIEW_RECEIVED',
+      title: `New ${result.review.rating}-Star Review Received`,
+      body: `A customer left a ${result.review.rating}-star review for booking ${result.review.booking.bookingReference}.`,
+      actionUrl: '/vendors/me/reviews',
+      entityType: 'Review',
+      entityId: result.review.id,
+    });
+
+    return result;
   },
 
   async updateMyReview(
@@ -152,7 +170,20 @@ export const reviewsService = {
       },
     });
 
-    return reviewsRepository.findById(existing.id);
+    const updated = await reviewsRepository.findById(existing.id);
+
+    await notificationsService.notifyUserSafely({
+      userId: existing.consumerId,
+      category: NotificationCategory.REVIEW,
+      type: 'REVIEW_REPLIED',
+      title: `${existing.vendor.businessName} replied to your review`,
+      body: input.reply,
+      actionUrl: `/vendors/${existing.vendor.slug}/reviews`,
+      entityType: 'Review',
+      entityId: existing.id,
+    });
+
+    return updated;
   },
 
   async listPublicVendorReviews(

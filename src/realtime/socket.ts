@@ -17,6 +17,10 @@ function conversationRoom(conversationId: string): string {
   return `conversation:${conversationId}`;
 }
 
+function userRoom(userId: string): string {
+  return `user:${userId}`;
+}
+
 export function emitToConversationRoom(
   conversationId: string,
   event: string,
@@ -26,6 +30,17 @@ export function emitToConversationRoom(
     return;
   }
   ioInstance.to(conversationRoom(conversationId)).emit(event, payload);
+}
+
+export function emitToUserRoom(
+  userId: string,
+  event: string,
+  payload: unknown
+): void {
+  if (!ioInstance) {
+    return;
+  }
+  ioInstance.to(userRoom(userId)).emit(event, payload);
 }
 
 export async function closeSocketServer(): Promise<void> {
@@ -97,6 +112,8 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
       socket.disconnect(true);
       return;
     }
+
+    void socket.join(userRoom(authContext.user.id));
 
     const messageTimestamps: number[] = [];
 

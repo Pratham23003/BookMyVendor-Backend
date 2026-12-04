@@ -28,6 +28,10 @@ import {
   reportsRouter,
 } from '../modules/disputes/disputes.routes.js';
 import {
+  adminNotificationsRouter,
+  notificationsRouter,
+} from '../modules/notifications/notifications.routes.js';
+import {
   adminReviewsRouter,
   publicVendorReviewsRouter,
   reviewsRouter,
@@ -73,6 +77,8 @@ apiV1Router.use('/refunds', refundsRouter);
 apiV1Router.use('/reviews', reviewsRouter);
 apiV1Router.use('/reports', reportsRouter);
 apiV1Router.use('/disputes', disputesRouter);
+apiV1Router.use('/notifications', notificationsRouter);
+apiV1Router.use('/admin/notifications', adminNotificationsRouter);
 apiV1Router.use('/admin/reviews', adminReviewsRouter);
 apiV1Router.use('/admin/reports', adminReportsRouter);
 apiV1Router.use('/admin/disputes', adminDisputesRouter);

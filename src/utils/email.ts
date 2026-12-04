@@ -10,7 +10,7 @@ export interface TransactionalEmailPayload {
   subject: string;
   text: string;
   actionUrl: string;
-  purpose: 'email-verification' | 'password-reset';
+  purpose: 'email-verification' | 'password-reset' | 'notification';
 }
 
 const DEV_EMAIL_LOG_PATH = path.resolve(process.cwd(), 'logs', 'dev-emails.jsonl');

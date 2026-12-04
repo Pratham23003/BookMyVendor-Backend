@@ -1,7 +1,7 @@
 # BookMyVendor Backend — Phase & Task Tracker
 
-**Current Branch:** `feat/phase-8.3-disputes-reports-appeals` (branched from `feat/phase-8.2-reputation-ranking`)  
-**Latest Applied Migration:** `20261204140714_add_reports_disputes_appeals`
+**Current Branch:** `feat/phase-8.4-notifications` (branched from `feat/phase-8.3-disputes-reports-appeals`)  
+**Latest Applied Migration:** `20261204141510_add_notifications`
 
 Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
 
@@ -153,13 +153,21 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 - **Known Blockers:** None
 - **Relevant Files:** `prisma/schema.prisma`, `src/modules/disputes/*`, `src/modules/settlements/settlements.service.ts`, `src/modules/bookings/bookings.routes.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/disputes.unit.test.ts`, `tests/phase8_3.integration.test.ts`
 
+### Phase 8.4 — Notifications
+- **Objective:** Persistent per-user in-app notification inbox & read tracking (`Notification`), configurable category/channel delivery preferences (`NotificationPreference`), live Socket.IO `user:<userId>` push (`notification:new` / `notification:unread_count`), optional transactional email dispatch, admin broadcast API, and non-fatal domain hooks across enquiries, bookings, settlements, reviews, disputes, and appeals.
+- **Dependencies:** Phase 5.1–8.3
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 53/53 passing across Phases 4–8.4)
+- **Migration Status:** `20261204141510_add_notifications` (applied)
+- **Known Blockers:** None
+- **Relevant Files:** `prisma/schema.prisma`, `src/realtime/socket.ts`, `src/utils/email.ts`, `src/modules/notifications/*`, `src/modules/enquiries/enquiries.service.ts`, `src/modules/bookings/bookings.service.ts`, `src/modules/settlements/settlements.service.ts`, `src/modules/reviews/reviews.service.ts`, `src/modules/disputes/disputes.service.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/notifications.unit.test.ts`, `tests/phase8_4.integration.test.ts`
+
 ---
 
 ## Remaining Phases
 
 | Phase | Objective | Dependencies | Implementation | Testing | Migration |
 |---|---|---|---|---|---|
-| Phase 8.4 | Notifications | Phase 5.1–8.3 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.5 | Dashboard APIs (Consumer, Vendor, Admin) | Phase 4–8.4 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 9 | Security Hardening, E2E & Production Readiness | Phase 4–8.5 | `NOT_STARTED` | `NOT_STARTED` | N/A |
 

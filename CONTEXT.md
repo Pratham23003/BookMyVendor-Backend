@@ -319,3 +319,29 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/disputes.unit.test.ts`:** 2 unit tests (dispute reference format & state helpers, Zod validation for reports & disputes).
 - **`tests/phase8_3.integration.test.ts`:** 1 live integration test against Neon DB & Express app (self-report block, duplicate report block, admin resolution, dispute opening & evidence submission, settlement freeze `409`, admin dispute resolution reversing earning, suspended vendor appeal & auto-reinstatement on approval, Swagger spec).
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**50 / 50 Passed** across 22 suites).
+
+---
+
+## Phase 8.4 — Notifications
+- **Branch:** `feat/phase-8.4-notifications` (branched from `feat/phase-8.3-disputes-reports-appeals`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `NotificationCategory`, `Notification`, and `NotificationPreference` (`@@unique([userId, category])`, cascading delete on `User`).
+- **`prisma/migrations/20261204141510_add_notifications/migration.sql`:** Applied to Neon DB.
+
+### 2. New & Updated Source Files
+- **`src/realtime/socket.ts` & `src/utils/email.ts`:** Auto-joined authenticated sockets to `user:<userId>` rooms, exported `emitToUserRoom`, and widened `sendTransactionalEmail` to support `purpose: 'notification'`.
+- **`src/modules/notifications/`:**
+  - `notifications.utils.ts`: Default per-category channel preference rules (email off for noisy `MESSAGE` category) and override merger.
+  - `notifications.validator.ts`, `notifications.repository.ts`, `notifications.service.ts`, `notifications.controller.ts`, `notifications.routes.ts`: Implemented and documented:
+    - `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`
+    - `POST /api/v1/notifications/:notificationId/read` (ownership-checked) & `POST /api/v1/notifications/read-all`
+    - `GET/PUT /api/v1/notifications/preferences`
+    - `POST /api/v1/admin/notifications/broadcast` (`Role.ADMIN` with `AuditLog`)
+- **Domain Event Hooks:** Wired non-fatal `notifyUserSafely` calls in `src/modules/enquiries/enquiries.service.ts`, `src/modules/bookings/bookings.service.ts`, `src/modules/settlements/settlements.service.ts`, `src/modules/reviews/reviews.service.ts`, and `src/modules/disputes/disputes.service.ts`.
+- **`src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Wired routes, Swagger `Notifications` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/notifications.unit.test.ts`:** 2 unit tests (default preferences/merging, preference & broadcast validation).
+- **`tests/phase8_4.integration.test.ts`:** 1 live integration test against Neon DB, Express & Socket.IO (real-time `notification:new` delivery on enquiry creation, unread count & inbox listing, IDOR `403`, single & bulk read, opt-out preference honoring on admin broadcast, Swagger spec).
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**53 / 53 Passed** across 24 suites).

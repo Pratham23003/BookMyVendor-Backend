@@ -3,10 +3,12 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import {
   AccountStatus,
   BookingStatus,
+  NotificationCategory,
   type CancellationPolicyType,
   VendorOperationalStatus,
 } from '../../generated/prisma/enums.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { notificationsService } from '../notifications/notifications.service.js';
 import { reputationService } from '../reputation/reputation.service.js';
 import { settlementsService } from '../settlements/settlements.service.js';
 import { vendorsRepository } from '../vendors/vendors.repository.js';
@@ -336,6 +338,17 @@ export const bookingsService = {
       return bookingsRepository.findById(current.id, tx);
     });
 
+    await notificationsService.notifyUserSafely({
+      userId: approved!.consumerId,
+      category: NotificationCategory.BOOKING,
+      type: 'BOOKING_APPROVED',
+      title: `Booking ${approved!.bookingReference} Approved`,
+      body: 'The vendor approved your booking request. Please complete the advance payment before the deadline.',
+      actionUrl: `/bookings/${approved!.id}`,
+      entityType: 'Booking',
+      entityId: approved!.id,
+    });
+
     return sanitizeBooking(approved!);
   },
 
@@ -541,6 +554,17 @@ export const bookingsService = {
       return bookingsRepository.findById(current.id, tx);
     });
 
+    await notificationsService.notifyUserSafely({
+      userId: delivered!.consumerId,
+      category: NotificationCategory.BOOKING,
+      type: 'BOOKING_DELIVERED',
+      title: `Service Marked Delivered (${delivered!.bookingReference})`,
+      body: 'Your vendor marked this booking as delivered. Please review and confirm completion.',
+      actionUrl: `/bookings/${delivered!.id}`,
+      entityType: 'Booking',
+      entityId: delivered!.id,
+    });
+
     return sanitizeBooking(delivered!);
   },
 
@@ -598,6 +622,17 @@ export const bookingsService = {
       );
 
       return bookingsRepository.findById(current.id, tx);
+    });
+
+    await notificationsService.notifyUserSafely({
+      userId: completed!.vendor.ownerId,
+      category: NotificationCategory.BOOKING,
+      type: 'BOOKING_COMPLETED',
+      title: `Booking ${completed!.bookingReference} Completed`,
+      body: 'The consumer confirmed service completion. Your net earning is now recorded.',
+      actionUrl: `/vendors/me/bookings/${completed!.id}`,
+      entityType: 'Booking',
+      entityId: completed!.id,
     });
 
     return sanitizeBooking(completed!);
