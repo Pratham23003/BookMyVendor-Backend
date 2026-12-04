@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { BadgeCheck, CalendarDays, MapPin, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SiteFooter, SiteHeader, VendorCard } from "@/components/marketplace/shared";
+import { mapDiscoveryVendorToCard, marketplaceApi } from "@/lib/marketplace-api";
 import { filterVendors, formatRupees, vendorCategories, vendors, type VendorSort } from "@/lib/marketplace-data";
 
 const searchSchema = z.object({
@@ -43,7 +45,29 @@ function ExplorePage() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [sortBy, setSortBy] = useState<VendorSort>("popular");
 
-  const results = filterVendors(vendors, {
+  const sortMap: Record<VendorSort, string> = {
+    popular: "recommended",
+    rating: "top_rated",
+    "price-low": "price_asc",
+    "price-high": "price_desc",
+  };
+
+  const vendorsQuery = useQuery({
+    queryKey: ["vendors", "explore", { query, location, category, maxPrice, minRating, sortBy }],
+    queryFn: () =>
+      marketplaceApi.listVendors({
+        q: query.trim() || undefined,
+        city: location.trim() || undefined,
+        category: category !== "All services" ? category : undefined,
+        maxPriceMinor: maxPrice < 200000 ? maxPrice * 100 : undefined,
+        minRating,
+        sort: sortMap[sortBy],
+        limit: 24,
+      }),
+    retry: false,
+  });
+
+  const fallbackResults = filterVendors(vendors, {
     query,
     location,
     category,
@@ -52,6 +76,8 @@ function ExplorePage() {
     sortBy,
     ...(minRating !== undefined ? { minRating } : {}),
   });
+  const liveResults = vendorsQuery.data?.items.map(mapDiscoveryVendorToCard);
+  const results = vendorsQuery.isError || !liveResults ? fallbackResults : liveResults;
 
   const hasFilters = Boolean(
     query || location || eventDate || category !== "All services" || maxPrice < 200000 || minRating || availableOnly,

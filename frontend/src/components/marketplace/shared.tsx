@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/hooks/use-auth";
 import { formatRupees, type Vendor } from "@/lib/marketplace-data";
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
@@ -63,6 +64,7 @@ export function SiteHeader() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const activeNav = navigation.findIndex((item) => item.to === pathname);
   const indicatorNav = hoveredNav ?? activeNav;
+  const { user, isAuthenticated, signOut, isSigningOut } = useAuth();
 
   useEffect(() => {
     const moveIndicator = () => {
@@ -115,15 +117,45 @@ export function SiteHeader() {
           />
         </nav>
         <div className="hidden items-center gap-2 md:flex">
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/join/vendor">Become a vendor</Link>
-          </Button>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/login">Log in</Link>
-          </Button>
-          <Button size="sm" className="ml-1 h-10 rounded-full px-5" asChild>
-            <Link to="/join">Get started <ArrowRight className="size-4" /></Link>
-          </Button>
+          {isAuthenticated && user ? (
+            <>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/dashboard">Dashboard</Link>
+              </Button>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/bookings">Bookings</Link>
+              </Button>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/messages">Messages</Link>
+              </Button>
+              {user.roles?.includes("VENDOR") && (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link to="/vendor/dashboard">Studio</Link>
+                </Button>
+              )}
+              <span className="px-2 text-sm text-muted-foreground">{user.name}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isSigningOut}
+                onClick={() => void signOut()}
+              >
+                {isSigningOut ? "Signing out..." : "Sign out"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/join/vendor">Become a vendor</Link>
+              </Button>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/login">Log in</Link>
+              </Button>
+              <Button size="sm" className="ml-1 h-10 rounded-full px-5" asChild>
+                <Link to="/join">Get started <ArrowRight className="size-4" /></Link>
+              </Button>
+            </>
+          )}
         </div>
         <Button
           className="md:hidden"

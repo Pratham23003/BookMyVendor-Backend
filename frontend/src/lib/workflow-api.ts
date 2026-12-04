@@ -1,0 +1,280 @@
+import { apiV1 } from "@/lib/api-client";
+
+export type EnquiryInput = {
+  vendorId: string;
+  serviceId?: string;
+  eventType: string;
+  eventStartAt: string;
+  eventLocation: string;
+  eventCity: string;
+  eventState: string;
+  requirements: string;
+  budgetMinor?: number;
+};
+
+export type EnquiryDto = {
+  id: string;
+  vendorId: string;
+  consumerId: string;
+  eventType: string;
+  eventStartAt: string;
+  eventCity: string;
+  eventState: string;
+  requirements: string;
+  status: string;
+};
+
+export type ConversationDto = {
+  id: string;
+  enquiryId: string;
+  lastMessageAt?: string | null;
+  lastMessagePreview?: string | null;
+  enquiry?: {
+    id: string;
+    eventType: string;
+    eventStartAt: string;
+    status: string;
+  };
+  vendor?: { id: string; businessName: string; slug: string };
+  consumer?: { id: string; name: string };
+};
+
+export type MessageDto = {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  sender?: { id: string; name: string };
+};
+
+export type QuotationDto = {
+  id: string;
+  enquiryId: string;
+  title: string;
+  status: string;
+  totalAmountMinor: number;
+  requiredAdvanceMinor: number;
+  remainingBalanceMinor: number;
+  currency: string;
+  cancellationPolicy: string;
+  vendor?: { id: string; businessName: string; slug: string };
+  consumer?: { id: string; name: string };
+};
+
+export type BookingDto = {
+  id: string;
+  bookingReference: string;
+  status: string;
+  paymentStatus: string;
+  totalAmountMinor: number;
+  requiredAdvanceMinor: number;
+  paidAmountMinor: number;
+  currency: string;
+  serviceStartAt: string;
+  consumerId: string;
+  vendor?: { id: string; businessName: string; slug: string };
+  consumer?: { id: string; name: string };
+};
+
+export type PaymentOrderDto = {
+  id: string;
+  provider: string;
+  providerOrderId?: string | null;
+  amountMinor: number;
+  currency: string;
+  status: string;
+  metadata?: {
+    mode?: string;
+    keyId?: string;
+    orderId?: string;
+    amountMinor?: number;
+    currency?: string;
+    bookingReference?: string;
+  } | null;
+};
+
+export type NotificationDto = {
+  id: string;
+  category: string;
+  title: string;
+  body: string;
+  isRead: boolean;
+  createdAt: string;
+};
+
+export type ConsumerDashboardDto = {
+  periodDays: number;
+  enquiries: { total: number };
+  quotations: { total: number; activeSentCount: number };
+  bookings: { total: number; upcomingConfirmedCount: number; periodCount: number };
+  spend: { totalPaidMinor: number; totalRefundedMinor: number; netSpendMinor: number };
+};
+
+export type VendorDashboardDto = {
+  periodDays: number;
+  vendor: {
+    id: string;
+    businessName: string;
+    verificationStatus: string;
+    isPublished: boolean;
+  };
+  bookings: { total: number };
+  earnings: {
+    availableNetMinor: number;
+    settledNetMinor: number;
+  };
+};
+
+export function formatMinorInr(amountMinor: number): string {
+  return `₹${Math.round(amountMinor / 100).toLocaleString("en-IN")}`;
+}
+
+export const workflowApi = {
+  saveVendor(vendorId: string) {
+    return apiV1<{ saved: boolean }>(`/users/saved-vendors/${encodeURIComponent(vendorId)}`, {
+      method: "POST",
+    });
+  },
+  unsaveVendor(vendorId: string) {
+    return apiV1<{ removed: boolean }>(`/users/saved-vendors/${encodeURIComponent(vendorId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  createEnquiry(input: EnquiryInput) {
+    return apiV1<EnquiryDto>("/enquiries", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  getOrCreateConversation(enquiryId: string) {
+    return apiV1<ConversationDto>(`/enquiries/${encodeURIComponent(enquiryId)}/conversation`);
+  },
+  listConversations() {
+    return apiV1<{ items: ConversationDto[] }>("/conversations");
+  },
+  listMessages(conversationId: string) {
+    return apiV1<{ items: MessageDto[] }>(
+      `/conversations/${encodeURIComponent(conversationId)}/messages`
+    );
+  },
+  sendMessage(conversationId: string, body: string) {
+    return apiV1<MessageDto>(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      method: "POST",
+      body: JSON.stringify({
+        body,
+        clientMessageId:
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `msg-${Date.now()}`,
+      }),
+    });
+  },
+
+  listQuotations() {
+    return apiV1<{ items: QuotationDto[] }>("/quotations");
+  },
+  acceptQuotation(quotationId: string) {
+    return apiV1<Record<string, unknown>>(
+      `/quotations/${encodeURIComponent(quotationId)}/accept`,
+      { method: "POST" }
+    );
+  },
+  rejectQuotation(quotationId: string, reason?: string) {
+    return apiV1<QuotationDto>(`/quotations/${encodeURIComponent(quotationId)}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ reason: reason || "Declined by consumer" }),
+    });
+  },
+
+  listBookings() {
+    return apiV1<{ items: BookingDto[] }>("/bookings");
+  },
+  approveBooking(bookingId: string) {
+    return apiV1<BookingDto>(`/bookings/${encodeURIComponent(bookingId)}/approve`, {
+      method: "POST",
+    });
+  },
+  rejectBooking(bookingId: string, reason?: string) {
+    return apiV1<BookingDto>(`/bookings/${encodeURIComponent(bookingId)}/reject`, {
+      method: "POST",
+      body: JSON.stringify({ reason: reason || "Unavailable for selected date" }),
+    });
+  },
+  cancelBooking(bookingId: string, reason?: string) {
+    return apiV1<BookingDto>(`/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ reason: reason || "Cancelled by participant" }),
+    });
+  },
+  markDelivered(bookingId: string) {
+    return apiV1<BookingDto>(`/bookings/${encodeURIComponent(bookingId)}/mark-delivered`, {
+      method: "POST",
+    });
+  },
+  confirmCompletion(bookingId: string) {
+    return apiV1<BookingDto>(`/bookings/${encodeURIComponent(bookingId)}/confirm-completion`, {
+      method: "POST",
+    });
+  },
+
+  initiateAdvancePayment(bookingId: string) {
+    return apiV1<PaymentOrderDto>(
+      `/bookings/${encodeURIComponent(bookingId)}/payments/advance`,
+      { method: "POST", body: JSON.stringify({}) }
+    );
+  },
+  initiateBalancePayment(bookingId: string, amountMinor?: number) {
+    return apiV1<PaymentOrderDto>(
+      `/bookings/${encodeURIComponent(bookingId)}/payments/balance`,
+      { method: "POST", body: JSON.stringify(amountMinor ? { amountMinor } : {}) }
+    );
+  },
+  verifyRazorpayPayment(input: {
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  }) {
+    return apiV1<{ status: string; bookingConfirmed: boolean }>(
+      "/payments/razorpay/verify",
+      { method: "POST", body: JSON.stringify(input) }
+    );
+  },
+
+  createReview(bookingId: string, input: { rating: number; title?: string; comment: string }) {
+    return apiV1<Record<string, unknown>>(
+      `/bookings/${encodeURIComponent(bookingId)}/reviews`,
+      { method: "POST", body: JSON.stringify(input) }
+    );
+  },
+
+  listNotifications() {
+    return apiV1<{ items: NotificationDto[]; unreadCount: number }>("/notifications");
+  },
+  markAllNotificationsRead() {
+    return apiV1<Record<string, unknown>>("/notifications/read-all", {
+      method: "PATCH",
+      body: JSON.stringify({}),
+    });
+  },
+  getConsumerDashboard(periodDays = 30) {
+    return apiV1<ConsumerDashboardDto>(`/dashboards/consumer?periodDays=${periodDays}`);
+  },
+  getVendorDashboard(periodDays = 30) {
+    return apiV1<VendorDashboardDto>(`/dashboards/vendor?periodDays=${periodDays}`);
+  },
+
+  requestPhoneOtp() {
+    return apiV1<{ phoneNumber: string; expiresAt: string }>(
+      "/vendors/me/phone-verification/request",
+      { method: "POST" }
+    );
+  },
+  verifyPhoneOtp(otp: string) {
+    return apiV1<{ phoneVerified: boolean; phoneVerifiedAt: string }>(
+      "/vendors/me/phone-verification/verify",
+      { method: "POST", body: JSON.stringify({ otp }) }
+    );
+  },
+};

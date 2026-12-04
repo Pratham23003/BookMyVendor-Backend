@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Flower2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAuth } from "@/hooks/use-auth";
+import { ApiClientError } from "@/lib/api-client";
+import { authApi } from "@/lib/auth-api";
 import { vendorCategories } from "@/lib/marketplace-data";
 
 type AccountRole = "consumer" | "vendor";
@@ -24,17 +27,26 @@ export function AuthExperience({
   mode: "register" | "login";
   initialRole: AccountRole;
 }) {
+  const navigate = useNavigate();
+  const { signIn, signUp, isSigningIn, isSigningUp } = useAuth();
   const [role, setRole] = useState<AccountRole>(initialRole);
   const [serviceCategory, setServiceCategory] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [notice, setNotice] = useState("");
   const registering = mode === "register";
+  const submitting = isSigningIn || isSigningUp;
 
-  function submitForm(event: FormEvent<HTMLFormElement>) {
+  async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setNotice("");
     const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
+    const fullName = String(formData.get("fullName") ?? "").trim();
+    const businessName = String(formData.get("businessName") ?? "").trim();
+    const phone = String(formData.get("phone") ?? "").trim();
 
-    if (registering && formData.get("password") !== formData.get("confirmPassword")) {
+    if (registering && password !== String(formData.get("confirmPassword") ?? "")) {
       setNotice("Those passwords do not match. Please check and try again.");
       return;
     }
@@ -43,7 +55,40 @@ export function AuthExperience({
       return;
     }
 
-    setNotice("This is a frontend preview. Your account is not being created yet.");
+    try {
+      if (registering) {
+        await signUp({ name: fullName, email, password });
+
+        if (role === "vendor") {
+          try {
+            localStorage.setItem(
+              "bookmyvendor-vendor-setup-preview",
+              JSON.stringify({
+                owner: fullName,
+                business: businessName,
+                email,
+                phone,
+                category: serviceCategory,
+              })
+            );
+          } catch {
+            /* Ignore storage errors */
+          }
+          await navigate({ to: "/vendor/dashboard" });
+        } else {
+          await navigate({ to: "/explore" });
+        }
+      } else {
+        await signIn({ email, password });
+        await navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/explore" });
+      }
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        setNotice(error.message);
+      } else {
+        setNotice("Unable to reach the server. Please check that the backend is running and try again.");
+      }
+    }
   }
 
   return (
@@ -172,8 +217,33 @@ export function AuthExperience({
               </div>
             )}
             {notice && <p role="status" className="border border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">{notice}</p>}
-            <Button type="submit" className="mt-2 h-12 w-full">
-              {registering ? "Create account" : "Sign in"}<ArrowRight className="size-4" />
+            <Button type="submit" className="mt-2 h-12 w-full" disabled={submitting}>
+              {submitting
+                ? registering
+                  ? "Creating account..."
+                  : "Signing in..."
+                : registering
+                  ? "Create account"
+                  : "Sign in"}
+              <ArrowRight className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full"
+              disabled={submitting}
+              onClick={() => {
+                setNotice("");
+                const target =
+                  typeof window !== "undefined"
+                    ? `${window.location.origin}${role === "vendor" ? "/vendor/dashboard" : "/explore"}`
+                    : undefined;
+                void authApi.signInWithGoogle(target).catch((err) => {
+                  setNotice(err instanceof Error ? err.message : "Google sign-in failed.");
+                });
+              }}
+            >
+              Continue with Google
             </Button>
           </form>
 
