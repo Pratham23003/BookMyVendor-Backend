@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Flower2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,9 +61,16 @@ export function AuthExperience({
           const gstin = String(formData.get("gstin") ?? "").trim() || undefined;
           await onboardVendor({ businessName, city, ...(gstin ? { gstin } : {}) });
         }
-      } else {
-        await signInEmail({ email, password });
+        const msg =
+          "Sign up successful! Please verify your email inbox. Redirecting in a few seconds...";
+        toast.success(msg, { duration: 4500 });
+        setNotice(msg);
+        window.setTimeout(() => {
+          void navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/" });
+        }, 4500);
+        return;
       }
+      await signInEmail({ email, password });
       void navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/" });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Authentication failed. Please try again.");
