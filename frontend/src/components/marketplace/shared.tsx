@@ -50,7 +50,7 @@ export function SiteHeader() {
   const navRef = useRef<HTMLElement | null>(null);
   const navLinkRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { user, logout } = useSession();
+  const { user, loading, logout } = useSession();
   const userInitials = user?.name
     ? user.name
         .split(" ")
@@ -113,7 +113,12 @@ export function SiteHeader() {
           />
         </nav>
         <div className="hidden items-center gap-2 md:flex">
-          {user ? (
+          {loading && !user ? (
+            <div className="flex items-center gap-2" aria-hidden="true">
+              <div className="h-8 w-16 animate-pulse rounded-md bg-muted" />
+              <div className="size-9 animate-pulse rounded-full bg-muted" />
+            </div>
+          ) : user ? (
             <>
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/vendor/dashboard">Studio</Link>

@@ -6,6 +6,7 @@ import eventTeamHero from "@/assets/event-team-hero.jpg";
 import heroVideo from "@/assets/hero-reception.mp4";
 import { Button } from "@/components/ui/button";
 import { SearchPanel, SiteFooter, SiteHeader, TrustNote, VendorCard } from "@/components/marketplace/shared";
+import { useSession } from "@/hooks/use-session";
 import { vendorCategories, vendors } from "@/lib/marketplace-data";
 
 export const Route = createFileRoute("/")({
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
+  const { user, loading } = useSession();
   return (
     <div>
       <SiteHeader />
@@ -48,7 +50,9 @@ function HomePage() {
               <p className="mt-5 max-w-[450px] text-base leading-7 text-white/85 sm:text-lg">Discover talented event professionals, explore their work and bring your vision to life.</p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Button size="lg" className="h-12 px-6" asChild><Link to="/explore">Explore vendors <ArrowRight className="size-4" /></Link></Button>
-                <Button size="lg" variant="outline" className="h-12 px-6 bg-card/85" asChild><Link to="/join/vendor">Become a vendor</Link></Button>
+                {!loading && !user && (
+                  <Button size="lg" variant="outline" className="h-12 px-6 bg-card/85" asChild><Link to="/join/vendor">Become a vendor</Link></Button>
+                )}
               </div>
               <div className="mt-6"><TrustNote light /></div>
             </div>
