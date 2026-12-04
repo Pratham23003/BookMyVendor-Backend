@@ -345,3 +345,25 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/notifications.unit.test.ts`:** 2 unit tests (default preferences/merging, preference & broadcast validation).
 - **`tests/phase8_4.integration.test.ts`:** 1 live integration test against Neon DB, Express & Socket.IO (real-time `notification:new` delivery on enquiry creation, unread count & inbox listing, IDOR `403`, single & bulk read, opt-out preference honoring on admin broadcast, Swagger spec).
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**53 / 53 Passed** across 24 suites).
+
+---
+
+## Phase 8.5 — Dashboard APIs (Consumer, Vendor, Admin)
+- **Branch:** `feat/phase-8.5-dashboards` (branched from `feat/phase-8.4-notifications`)
+
+### 1. Database & Migration
+- Read/aggregation layer over Phases 1–8.4 models; no database schema migration required.
+
+### 2. New & Updated Source Files
+- **`src/modules/dashboards/`:**
+  - `dashboards.validator.ts`: `dashboardQuerySchema` (`periodDays`: 1..365, default 30).
+  - `dashboards.service.ts`, `dashboards.controller.ts`, `dashboards.routes.ts`: Implemented and documented:
+    - `GET /api/v1/dashboards/consumer`: Enquiries/quotations/bookings breakdowns, active awaiting quotations, payment spend/refund totals, saved vendors, reviews, open disputes, unread notifications, and recent bookings.
+    - `GET /api/v1/dashboards/vendor`: Vendor profile/reputation summary, enquiry/quotation/booking pipeline, net/commission/available/settled earnings, settlement counts, Trust & Safety alerts, unread notifications, and upcoming bookings.
+    - `GET /api/v1/admin/dashboard`: Platform user/vendor counts, funnel metrics, GMV/refund/commission/settlement financials, open reconciliation count, and verification/report/dispute/appeal/moderation queues.
+- **`src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Wired routes, Swagger `Dashboards` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/dashboards.unit.test.ts`:** 1 unit test (periodDays default, string coercion, and range rejection).
+- **`tests/phase8_5.integration.test.ts`:** 1 live integration test against Neon DB & Express app (401/403 RBAC checks, end-to-end consumer spend/bookings/saved/review metrics, vendor earnings/commission/unread metrics, admin GMV/funnel metrics, Swagger spec).
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**55 / 55 Passed** across 26 suites).

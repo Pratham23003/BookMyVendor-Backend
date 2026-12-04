@@ -198,6 +198,9 @@ All checks below were executed after the final code edits:
    - Implemented `src/modules/notifications/` (`GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `POST /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all`, `GET/PUT /api/v1/notifications/preferences`, `POST /api/v1/admin/notifications/broadcast`) with per-category channel opt-out enforcement and `AuditLog`.
    - Wired non-fatal notification dispatchers across `enquiriesService`, `bookingsService`, `settlementsService`, `reviewsService`, and `disputesService`.
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (53/53 passing across Phases 4–8.4 including live Socket.IO notification push tests).
-18. **Remaining Marketplace Phases (Pending — Next: Phase 8.5):**
-   - Phase 8.5: Dashboard APIs (Consumer, Vendor, Admin).
-   - Final phase: Security Hardening, E2E & Production Readiness (`Phase 9`).
+18. **Phase 8.5 — Dashboard APIs (Consumer, Vendor, Admin) (Completed & Verified):**
+   - Branch: `feat/phase-8.5-dashboards` (branched from `feat/phase-8.4-notifications`; read/aggregation layer requiring no schema migration).
+   - Implemented `src/modules/dashboards/` exposing `GET /api/v1/dashboards/consumer`, `GET /api/v1/dashboards/vendor`, and `GET /api/v1/admin/dashboard` with configurable `periodDays` (1–365), strict RBAC enforcement (`requireAuth`, `Role.VENDOR`, `Role.ADMIN`), parallelized Prisma aggregations covering funnel metrics, booking statuses, spend/earnings/commission GMV financials, reputation/ratings, saved vendors, unread notifications, and Trust & Safety moderation queues.
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (55/55 passing across Phases 4–8.5).
+19. **Remaining Marketplace Phases (Pending — Next: Phase 9):**
+   - Phase 9: Security Hardening, E2E & Production Readiness.

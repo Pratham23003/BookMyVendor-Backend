@@ -1,7 +1,7 @@
 # BookMyVendor Backend — Phase & Task Tracker
 
-**Current Branch:** `feat/phase-8.4-notifications` (branched from `feat/phase-8.3-disputes-reports-appeals`)  
-**Latest Applied Migration:** `20261204141510_add_notifications`
+**Current Branch:** `feat/phase-8.5-dashboards` (branched from `feat/phase-8.4-notifications`)  
+**Latest Applied Migration:** `20261204141510_add_notifications` (no new schema migration required in Phase 8.5)
 
 Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
 
@@ -162,13 +162,21 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 - **Known Blockers:** None
 - **Relevant Files:** `prisma/schema.prisma`, `src/realtime/socket.ts`, `src/utils/email.ts`, `src/modules/notifications/*`, `src/modules/enquiries/enquiries.service.ts`, `src/modules/bookings/bookings.service.ts`, `src/modules/settlements/settlements.service.ts`, `src/modules/reviews/reviews.service.ts`, `src/modules/disputes/disputes.service.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/notifications.unit.test.ts`, `tests/phase8_4.integration.test.ts`
 
+### Phase 8.5 — Dashboard APIs (Consumer, Vendor, Admin)
+- **Objective:** Role-scoped aggregated overview and period-window analytics endpoints for Consumers (`GET /api/v1/dashboards/consumer`), Vendors (`GET /api/v1/dashboards/vendor`), and Admins (`GET /api/v1/admin/dashboard`) covering marketplace funnel, bookings, spend/earnings/commission financials, reputation/ratings, and moderation/support queues.
+- **Dependencies:** Phase 4–8.4
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 55/55 passing across Phases 4–8.5)
+- **Migration Status:** N/A (read/aggregation layer over Phases 1–8.4 schema)
+- **Known Blockers:** None
+- **Relevant Files:** `src/modules/dashboards/*`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/dashboards.unit.test.ts`, `tests/phase8_5.integration.test.ts`
+
 ---
 
 ## Remaining Phases
 
 | Phase | Objective | Dependencies | Implementation | Testing | Migration |
 |---|---|---|---|---|---|
-| Phase 8.5 | Dashboard APIs (Consumer, Vendor, Admin) | Phase 4–8.4 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 9 | Security Hardening, E2E & Production Readiness | Phase 4–8.5 | `NOT_STARTED` | `NOT_STARTED` | N/A |
 
 ---
