@@ -288,6 +288,9 @@ describe('Phase 7.2 — Cancellations & Refunds Integration Tests', () => {
       await prisma.bookingStatusHistory.deleteMany({
         where: { booking: { enquiryId: { in: createdEnquiryIds } } },
       });
+      await prisma.vendorEarning.deleteMany({
+        where: { booking: { enquiryId: { in: createdEnquiryIds } } },
+      });
       await prisma.cancellation.deleteMany({
         where: { booking: { enquiryId: { in: createdEnquiryIds } } },
       });

@@ -31,10 +31,13 @@ export const paymentWebhookPayloadSchema = z
       'payment.failed',
       'refund.succeeded',
       'refund.failed',
+      'payout.succeeded',
+      'payout.failed',
     ]),
     providerOrderId: z.string().trim().min(2).max(150).optional(),
     providerPaymentId: z.string().trim().min(2).max(150).optional(),
     providerRefundId: z.string().trim().min(2).max(150).optional(),
+    providerPayoutId: z.string().trim().min(2).max(150).optional(),
     amountMinor: z.number().int().positive(),
     currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
     failureReason: z.string().trim().max(500).optional(),
@@ -60,6 +63,17 @@ export const paymentWebhookPayloadSchema = z
         code: 'custom',
         path: ['providerRefundId'],
         message: 'providerRefundId is required for refund events',
+      });
+    }
+    if (
+      (data.eventType === 'payout.succeeded' ||
+        data.eventType === 'payout.failed') &&
+      !data.providerPayoutId
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['providerPayoutId'],
+        message: 'providerPayoutId is required for payout events',
       });
     }
   });

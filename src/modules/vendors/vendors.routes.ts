@@ -10,6 +10,10 @@ import { portfolioRouter } from '../portfolio/portfolio.routes.js';
 import { servicesRouter } from '../services/services.routes.js';
 import { vendorBookingsRouter } from '../bookings/bookings.routes.js';
 import { vendorEnquiriesRouter } from '../enquiries/enquiries.routes.js';
+import {
+  vendorEarningsRouter,
+  vendorSettlementsRouter,
+} from '../settlements/settlements.routes.js';
 import { vendorVerificationRouter } from '../verification/verification.routes.js';
 import {
   deleteVendorCover,
@@ -249,5 +253,7 @@ vendorsRouter.use('/me/portfolio', portfolioRouter);
 vendorsRouter.use('/me/verification', vendorVerificationRouter);
 vendorsRouter.use('/me/enquiries', vendorEnquiriesRouter);
 vendorsRouter.use('/me/bookings', vendorBookingsRouter);
+vendorsRouter.use('/me/earnings', vendorEarningsRouter);
+vendorsRouter.use('/me/settlements', vendorSettlementsRouter);
 
 export { vendorsRouter };

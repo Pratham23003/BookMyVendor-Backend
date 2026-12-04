@@ -29,12 +29,27 @@ export interface CreateRefundResult {
   rawResponse: Record<string, unknown>;
 }
 
+export interface CreatePayoutInput {
+  settlementId: string;
+  settlementReference: string;
+  vendorId: string;
+  amountMinor: number;
+  currency: string;
+}
+
+export interface CreatePayoutResult {
+  provider: string;
+  providerPayoutId: string;
+  rawResponse: Record<string, unknown>;
+}
+
 export interface PaymentProviderAdapter {
   readonly name: string;
   createOrder(
     input: CreatePaymentOrderInput
   ): Promise<CreatePaymentOrderResult>;
   createRefund(input: CreateRefundInput): Promise<CreateRefundResult>;
+  createPayout(input: CreatePayoutInput): Promise<CreatePayoutResult>;
   verifyWebhookSignature(rawPayload: string, signature: string | undefined): boolean;
 }
 
@@ -92,6 +107,28 @@ const devTestPaymentProvider: PaymentProviderAdapter = {
         mode: 'dev-test',
         providerRefundId,
         providerPaymentId: input.providerPaymentId,
+        amountMinor: input.amountMinor,
+        currency: input.currency,
+      },
+    };
+  },
+
+  async createPayout(input: CreatePayoutInput): Promise<CreatePayoutResult> {
+    if (env.NODE_ENV === 'production') {
+      throw ApiError.serviceUnavailable(
+        'Development test payout provider cannot be used in production'
+      );
+    }
+
+    const providerPayoutId = `dev_payout_${crypto.randomBytes(8).toString('hex')}`;
+    return {
+      provider: this.name,
+      providerPayoutId,
+      rawResponse: {
+        mode: 'dev-test',
+        providerPayoutId,
+        settlementReference: input.settlementReference,
+        vendorId: input.vendorId,
         amountMinor: input.amountMinor,
         currency: input.currency,
       },

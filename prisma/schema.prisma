@@ -153,6 +153,22 @@ enum RefundStatus {
   CANCELLED
 }
 
+enum VendorEarningStatus {
+  PENDING
+  AVAILABLE
+  PROCESSING
+  SETTLED
+  REVERSED
+}
+
+enum SettlementStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
 model User {
   id            String        @id
   name          String
@@ -185,6 +201,7 @@ model User {
   initiatedCancellations Cancellation[]        @relation("CancellationInitiator")
   consumerPayments      Payment[]              @relation("ConsumerPayments")
   initiatedRefunds      Refund[]               @relation("RefundInitiator")
+  initiatedSettlements  Settlement[]           @relation("SettlementInitiator")
 
   @@map("user")
 }
@@ -291,6 +308,8 @@ model Vendor {
   quotations    Quotation[]          @relation("VendorQuotations")
   bookings      Booking[]            @relation("VendorBookings")
   payments      Payment[]            @relation("VendorPayments")
+  earnings      VendorEarning[]      @relation("VendorEarnings")
+  settlements   Settlement[]         @relation("VendorSettlements")
 
   @@index([city, state])
   @@index([verificationStatus, isPublished, operationalStatus])
@@ -753,6 +772,7 @@ model Booking {
   payments        Payment[]
   reconciliations PaymentReconciliationRecord[]
   refunds         Refund[]
+  earning         VendorEarning?
 
   @@index([consumerId, status, createdAt])
   @@index([vendorId, status, createdAt])
@@ -955,4 +975,80 @@ model RefundAttempt {
 
   @@index([refundId, createdAt])
   @@map("refund_attempt")
+}
+
+model VendorEarning {
+  id                    String              @id @default(uuid(7))
+  bookingId             String              @unique
+  vendorId              String
+  settlementId          String?
+  grossAmountMinor      Int
+  commissionRateBps     Int
+  commissionAmountMinor Int
+  netAmountMinor        Int
+  currency              String              @default("INR")
+  status                VendorEarningStatus @default(AVAILABLE)
+  sourceEvent           String
+  earnedAt              DateTime            @default(now())
+  settledAt             DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  booking    Booking     @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  vendor     Vendor      @relation("VendorEarnings", fields: [vendorId], references: [id], onDelete: Restrict)
+  settlement Settlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+
+  @@index([vendorId, status, earnedAt])
+  @@index([settlementId])
+  @@map("vendor_earning")
+}
+
+model Settlement {
+  id                    String           @id @default(uuid(7))
+  settlementReference   String           @unique
+  vendorId              String
+  initiatedById         String
+  idempotencyKey        String
+  grossAmountMinor      Int
+  commissionAmountMinor Int
+  netPayoutMinor        Int
+  currency              String           @default("INR")
+  status                SettlementStatus @default(PENDING)
+  payoutProvider        String           @default("dev-test")
+  providerPayoutId      String?          @unique
+  payoutMethodSnapshot  Json?
+  notes                 String?
+  failureReason         String?
+  processedAt           DateTime?
+  completedAt           DateTime?
+  failedAt              DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  vendor      Vendor              @relation("VendorSettlements", fields: [vendorId], references: [id], onDelete: Restrict)
+  initiatedBy User                @relation("SettlementInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
+  earnings    VendorEarning[]
+  attempts    SettlementAttempt[]
+
+  @@unique([vendorId, idempotencyKey])
+  @@index([vendorId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("settlement")
+}
+
+model SettlementAttempt {
+  id               String           @id @default(uuid(7))
+  settlementId     String
+  provider         String
+  providerPayoutId String?
+  status           SettlementStatus
+  requestPayload   Json?
+  responsePayload  Json?
+  errorMessage     String?
+  createdAt        DateTime         @default(now())
+
+  settlement Settlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+
+  @@index([settlementId, createdAt])
+  @@map("settlement_attempt")
 }

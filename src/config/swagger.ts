@@ -76,6 +76,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Cancellation refund allocation, provider refund webhooks, and administrative cancellations',
       },
       {
+        name: 'Settlements',
+        description: 'Platform commission settings, vendor earnings ledger, and payout settlements',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

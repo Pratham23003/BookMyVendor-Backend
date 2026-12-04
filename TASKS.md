@@ -1,7 +1,7 @@
 # BookMyVendor Backend — Phase & Task Tracker
 
-**Current Branch:** `feat/phase-7.2-refunds` (branched from `feat/phase-7.1-payments`)  
-**Latest Applied Migration:** `20261204131018_add_refunds`
+**Current Branch:** `feat/phase-7.3-settlements` (branched from `feat/phase-7.2-refunds`)  
+**Latest Applied Migration:** `20261204132230_add_commission_earnings_settlements`
 
 Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
 
@@ -117,18 +117,21 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 - **Known Blockers:** Real payment gateway required for live production refunds
 - **Relevant Files:** `prisma/schema.prisma`, `src/integrations/payment-provider.service.ts`, `src/modules/refunds/*`, `src/modules/payments/payments.service.ts`, `src/modules/payments/payments.validator.ts`, `src/modules/bookings/bookings.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/refunds.unit.test.ts`, `tests/phase7_2.integration.test.ts`
 
+### Phase 7.3 — Commission, Earnings & Settlements
+- **Objective:** Configurable platform commission settings (`PlatformSettings`), automatic snapshotted `VendorEarning` creation upon booking completion or cancellation forfeiture, idempotent vendor `Settlement` payout initiation/completion/failure recovery, and `payout.succeeded`/`payout.failed` webhook reconciliation.
+- **Dependencies:** Phase 7.1, 7.2
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 40/40 passing across Phases 4–7.3)
+- **Migration Status:** `20261204132230_add_commission_earnings_settlements` (applied)
+- **Known Blockers:** Real payment/payout gateway required for live production disbursements
+- **Relevant Files:** `prisma/schema.prisma`, `src/integrations/payment-provider.service.ts`, `src/modules/settlements/*`, `src/modules/bookings/bookings.service.ts`, `src/modules/payments/payments.service.ts`, `src/modules/payments/payments.validator.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/settlements.unit.test.ts`, `tests/phase7_3.integration.test.ts`
+
 ---
 
 ## Remaining Phases
 
 | Phase | Objective | Dependencies | Implementation | Testing | Migration |
 |---|---|---|---|---|---|
-| Phase 7.3 | Commission, Earnings & Settlements | Phase 7.1, 7.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
-| Phase 6.1 | Customized Quotations | Phase 5.1, 5.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
-| Phase 6.2 | Booking Lifecycle (24h approval, 30m payment) | Phase 6.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
-| Phase 7.1 | Payment Infrastructure (Advance & Balance) | Phase 6.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
-| Phase 7.2 | Cancellations & Refunds | Phase 7.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
-| Phase 7.3 | Commission, Earnings & Settlements | Phase 7.1, 7.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.1 | Reviews & Ratings | Phase 6.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.2 | Reputation & Ranking | Phase 4, 8.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.3 | Reports, Disputes & Appeals | Phase 3.4, 6.2, 7.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |

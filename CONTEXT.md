@@ -214,3 +214,33 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/refunds.unit.test.ts`:** 2 unit tests (multi-payment allocation + exhausted payment skipping).
 - **`tests/phase7_2.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (partial refund across Advance + Balance payments, duplicate refund prevention, `refund.succeeded` & `refund.failed` webhooks, admin cancellation + `AuditLog`, Swagger spec).
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**35 / 35 Passed**).
+
+---
+
+## Phase 7.3 — Commission, Earnings & Settlements
+- **Branch:** `feat/phase-7.3-settlements` (branched from `feat/phase-7.2-refunds`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `VendorEarningStatus`, `SettlementStatus`, `VendorEarning` (`bookingId` unique, snapshotted `commissionRateBps`, `grossAmountMinor`, `commissionAmountMinor`, `netAmountMinor`), `Settlement` (`settlementReference` unique, `[vendorId, idempotencyKey]` unique), and `SettlementAttempt`.
+- **`prisma/migrations/20261204132230_add_commission_earnings_settlements/migration.sql`:** Applied to Neon DB.
+
+### 2. New & Updated Source Files
+- **`src/integrations/payment-provider.service.ts`:** Added `createPayout` (`dev-test` only; fail-closed `503` in production).
+- **`src/modules/settlements/`:**
+  - `settlements.utils.ts`: Pure integer basis-points commission calculator (`computeCommissionAndNet`) and `STL-YYYYMMDD-XXXXXXXX` reference generator.
+  - `settlements.validator.ts`, `settlements.repository.ts`, `settlements.service.ts`, `settlements.controller.ts`, `settlements.routes.ts`: Implemented and documented:
+    - `GET/PATCH /api/v1/admin/platform-settings` (0–5000 bps with `AuditLog`)
+    - `GET /api/v1/vendors/me/earnings` & `GET /api/v1/admin/earnings` (with aggregated `available`, `processing`, `settled`, and commission totals)
+    - `GET /api/v1/vendors/me/settlements` & `GET /api/v1/vendors/me/settlements/:settlementId`
+    - `POST /api/v1/admin/settlements` (idempotent vendor payout batch locking `AVAILABLE` earnings under `FOR UPDATE`)
+    - `GET /api/v1/admin/settlements` & `GET /api/v1/admin/settlements/:settlementId`
+    - `POST /api/v1/admin/settlements/:settlementId/complete` & `/fail` (releases earnings back to `AVAILABLE` on failure)
+- **`src/modules/bookings/bookings.service.ts`:** Automatically creates `VendorEarning` inside completion (`BOOKING_COMPLETED`) and 100%-forfeited cancellation (`CANCELLATION_FORFEITURE`) transactions.
+- **`src/modules/payments/payments.validator.ts` & `payments.service.ts`:** Added verified `payout.succeeded` and `payout.failed` webhook reconciliation.
+- **`src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Wired routes, Swagger `Settlements` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/settlements.unit.test.ts`:** 3 unit tests (commission & net math, rounding/clamping edge cases, settlement reference format).
+- **`tests/phase7_3.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (platform settings authz/validation, completed booking snapshotted earning math, idempotent settlement initiation, failure recovery releasing earnings, verified `payout.succeeded` webhook completion, Swagger spec).
+- **`tests/phase6_2.integration.test.ts` & `tests/phase7_2.integration.test.ts`:** Updated teardown to remove `VendorEarning` before `Booking` cleanup.
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**40 / 40 Passed** across 16 suites).

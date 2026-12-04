@@ -167,6 +167,12 @@ All checks below were executed after the final code edits:
    - Implemented `src/modules/refunds/` (`POST /api/v1/bookings/:bookingId/refunds`, `GET /api/v1/bookings/:bookingId/refunds`, `GET /api/v1/refunds/:refundId`, `POST /api/v1/admin/bookings/:bookingId/cancel`).
    - Enforced multi-payment refund allocation (`refunds.allocation.ts`), duplicate refund prevention, never marking refunds succeeded without verified webhook confirmation, and `AuditLog` recording on admin cancellations.
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (35/35 passing across Phases 4–7.2).
-13. **Remaining Marketplace Phases (Pending — Next: Phase 7.3):**
-   - Phase 7.3: Commission, Earnings & Settlements.
-   - Later phases: Reviews, reputation, disputes, notifications, dashboards, and hardening.
+13. **Phase 7.3 — Commission, Earnings & Settlements (Completed & Verified):**
+   - Branch: `feat/phase-7.3-settlements` (branched from `feat/phase-7.2-refunds`). Added `VendorEarningStatus`, `SettlementStatus`, `VendorEarning`, `Settlement`, and `SettlementAttempt` via migration `20261204132230_add_commission_earnings_settlements`.
+   - Extended `payment-provider.service.ts` with `createPayout` (`dev-test` only; fail-closed `503` in production) and `paymentsService.processWebhook` with `payout.succeeded` / `payout.failed` reconciliation.
+   - Wired `bookingsService.confirmCompletion` (`BOOKING_COMPLETED`) and 100% forfeited cancellations (`CANCELLATION_FORFEITURE`) to atomically record snapshotted `VendorEarning` entries using the booking's locked `commissionRateBps`.
+   - Implemented `src/modules/settlements/` (`GET/PATCH /api/v1/admin/platform-settings`, `GET /api/v1/vendors/me/earnings`, `GET /api/v1/vendors/me/settlements*`, `GET /api/v1/admin/earnings`, `POST/GET /api/v1/admin/settlements*`, `POST /api/v1/admin/settlements/:settlementId/complete`, `POST /api/v1/admin/settlements/:settlementId/fail`) with idempotency keys, vendor row locking, `AuditLog` records, and earning release on payout failure.
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (40/40 passing across Phases 4–7.3).
+14. **Remaining Marketplace Phases (Pending — Next: Phase 8.1):**
+   - Phase 8.1: Reviews & Ratings.
+   - Later phases: Reputation & ranking, reports/disputes/appeals, notifications, dashboard APIs, and production hardening.

@@ -7,6 +7,7 @@ import {
   VendorOperationalStatus,
 } from '../../generated/prisma/enums.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { settlementsService } from '../settlements/settlements.service.js';
 import { vendorsRepository } from '../vendors/vendors.repository.js';
 import {
   computeCancellationRefund,
@@ -476,6 +477,13 @@ export const bookingsService = {
         },
       });
 
+      if (refundableAmountMinor === 0 && netPaidMinor > 0) {
+        await settlementsService.recordBookingEarningTx(tx, {
+          bookingId: current.id,
+          sourceEvent: 'CANCELLATION_FORFEITURE',
+        });
+      }
+
       return bookingsRepository.findById(current.id, tx);
     });
 
@@ -569,6 +577,11 @@ export const bookingsService = {
           changedById: consumerId,
           reason: 'Consumer confirmed service completion',
         },
+      });
+
+      await settlementsService.recordBookingEarningTx(tx, {
+        bookingId: current.id,
+        sourceEvent: 'BOOKING_COMPLETED',
       });
 
       return bookingsRepository.findById(current.id, tx);

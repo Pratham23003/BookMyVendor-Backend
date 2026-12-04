@@ -12,6 +12,8 @@ import { paymentProviderService } from '../../integrations/payment-provider.serv
 import { ApiError } from '../../utils/ApiError.js';
 import { bookingsRepository } from '../bookings/bookings.repository.js';
 import { refundsRepository } from '../refunds/refunds.repository.js';
+import { settlementsRepository } from '../settlements/settlements.repository.js';
+import { settlementsService } from '../settlements/settlements.service.js';
 import { paymentsRepository } from './payments.repository.js';
 import type {
   InitiateAdvancePaymentInput,
@@ -585,6 +587,78 @@ export const paymentsService = {
           deduplicated: false,
           status: 'REFUND_SUCCEEDED',
           bookingPaymentStatus: nextBookingPaymentStatus,
+        };
+      }
+
+      if (
+        payload.eventType === 'payout.succeeded' ||
+        payload.eventType === 'payout.failed'
+      ) {
+        const settlement =
+          await settlementsRepository.findSettlementByProviderPayoutId(
+            payload.providerPayoutId!,
+            tx
+          );
+        if (!settlement) {
+          await tx.paymentWebhookEvent.update({
+            where: { id: webhookEventId },
+            data: {
+              processed: true,
+              processedAt: new Date(),
+              processingNote: 'Settlement record not found',
+            },
+          });
+          throw ApiError.notFound('Settlement record not found');
+        }
+
+        const now = new Date();
+        if (
+          payload.amountMinor !== settlement.netPayoutMinor ||
+          payload.currency !== settlement.currency
+        ) {
+          await tx.paymentWebhookEvent.update({
+            where: { id: webhookEventId },
+            data: {
+              processed: true,
+              processedAt: now,
+              processingNote: 'Payout amount or currency mismatch',
+            },
+          });
+          throw ApiError.conflict('Payout webhook amount or currency mismatch');
+        }
+
+        if (payload.eventType === 'payout.succeeded') {
+          await settlementsService.completeSettlementTx(tx, {
+            settlementId: settlement.id,
+            providerEventPayload: payload as unknown as Record<string, unknown>,
+          });
+        } else {
+          await settlementsService.failSettlementTx(tx, {
+            settlementId: settlement.id,
+            reason: payload.failureReason ?? 'Provider payout failed',
+            providerEventPayload: payload as unknown as Record<string, unknown>,
+          });
+        }
+
+        await tx.paymentWebhookEvent.update({
+          where: { id: webhookEventId },
+          data: {
+            processed: true,
+            processedAt: now,
+            processingNote:
+              payload.eventType === 'payout.succeeded'
+                ? 'Payout verified and settlement completed'
+                : 'Payout failed and earnings released',
+          },
+        });
+
+        return {
+          deduplicated: false,
+          status:
+            payload.eventType === 'payout.succeeded'
+              ? 'PAYOUT_SUCCEEDED'
+              : 'PAYOUT_FAILED',
+          settlementId: settlement.id,
         };
       }
 

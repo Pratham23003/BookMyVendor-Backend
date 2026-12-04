@@ -21,6 +21,11 @@ import {
   refundsRouter,
 } from '../modules/refunds/refunds.routes.js';
 import { savedVendorsRouter } from '../modules/saved-vendors/saved-vendors.routes.js';
+import {
+  adminEarningsRouter,
+  adminPlatformSettingsRouter,
+  adminSettlementsRouter,
+} from '../modules/settlements/settlements.routes.js';
 import { vendorsRouter } from '../modules/vendors/vendors.routes.js';
 import {
   adminStorageRouter,
@@ -48,6 +53,9 @@ apiV1Router.use('/bookings', bookingsRouter);
 apiV1Router.use('/payments', paymentsRouter);
 apiV1Router.use('/refunds', refundsRouter);
 apiV1Router.use('/admin/bookings', adminBookingsRouter);
+apiV1Router.use('/admin/platform-settings', adminPlatformSettingsRouter);
+apiV1Router.use('/admin/earnings', adminEarningsRouter);
+apiV1Router.use('/admin/settlements', adminSettlementsRouter);
 apiV1Router.use('/webhooks', paymentWebhooksRouter);
 
 export { apiV1Router };
