@@ -27,6 +27,8 @@ import {
   listBookingRefunds,
 } from '../refunds/refunds.controller.js';
 import { initiateRefundBodySchema } from '../refunds/refunds.validator.js';
+import { createBookingReview } from '../reviews/reviews.controller.js';
+import { createReviewBodySchema } from '../reviews/reviews.validator.js';
 import {
   bookingIdParamSchema,
   bookingReasonBodySchema,
@@ -378,6 +380,32 @@ bookingsRouter.get(
   requireAuth,
   validateRequest({ params: bookingIdParamSchema }),
   listBookingRefunds
+);
+
+/**
+ * @openapi
+ * /bookings/{bookingId}/reviews:
+ *   post:
+ *     tags:
+ *       - Reviews
+ *     summary: Consumer submits a verified review for a completed booking
+ *     parameters:
+ *       - in: path
+ *         name: bookingId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       201:
+ *         description: Review submitted successfully
+ */
+bookingsRouter.post(
+  '/:bookingId/reviews',
+  requireAuth,
+  validateRequest({
+    params: bookingIdParamSchema,
+    body: createReviewBodySchema,
+  }),
+  createBookingReview
 );
 
 /**

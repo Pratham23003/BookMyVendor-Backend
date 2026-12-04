@@ -169,6 +169,12 @@ enum SettlementStatus {
   CANCELLED
 }
 
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+  REMOVED
+}
+
 model User {
   id            String        @id
   name          String
@@ -202,6 +208,8 @@ model User {
   consumerPayments      Payment[]              @relation("ConsumerPayments")
   initiatedRefunds      Refund[]               @relation("RefundInitiator")
   initiatedSettlements  Settlement[]           @relation("SettlementInitiator")
+  writtenReviews        Review[]               @relation("ConsumerReviews")
+  moderatedReviews      Review[]               @relation("ReviewModerator")
 
   @@map("user")
 }
@@ -293,6 +301,8 @@ model Vendor {
   verificationStatus VendorVerificationStatus @default(UNVERIFIED)
   isPublished        Boolean                  @default(false)
   operationalStatus  VendorOperationalStatus  @default(ACTIVE)
+  averageRating      Float                    @default(0)
+  reviewCount        Int                      @default(0)
   createdAt          DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
 
@@ -310,6 +320,7 @@ model Vendor {
   payments      Payment[]            @relation("VendorPayments")
   earnings      VendorEarning[]      @relation("VendorEarnings")
   settlements   Settlement[]         @relation("VendorSettlements")
+  reviews       Review[]             @relation("VendorReviews")
 
   @@index([city, state])
   @@index([verificationStatus, isPublished, operationalStatus])
@@ -773,6 +784,7 @@ model Booking {
   reconciliations PaymentReconciliationRecord[]
   refunds         Refund[]
   earning         VendorEarning?
+  review          Review?
 
   @@index([consumerId, status, createdAt])
   @@index([vendorId, status, createdAt])
@@ -1051,4 +1063,32 @@ model SettlementAttempt {
 
   @@index([settlementId, createdAt])
   @@map("settlement_attempt")
+}
+
+model Review {
+  id               String       @id @default(uuid(7))
+  bookingId        String       @unique
+  consumerId       String
+  vendorId         String
+  rating           Int
+  title            String?
+  comment          String
+  status           ReviewStatus @default(PUBLISHED)
+  vendorReply      String?
+  vendorRepliedAt  DateTime?
+  moderatedById    String?
+  moderationReason String?
+  moderatedAt      DateTime?
+  editedAt         DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  booking     Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  consumer    User    @relation("ConsumerReviews", fields: [consumerId], references: [id], onDelete: Restrict)
+  vendor      Vendor  @relation("VendorReviews", fields: [vendorId], references: [id], onDelete: Restrict)
+  moderatedBy User?   @relation("ReviewModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+
+  @@index([vendorId, status, createdAt])
+  @@index([consumerId, createdAt])
+  @@map("review")
 }

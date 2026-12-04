@@ -161,6 +161,8 @@ export const discoveryRepository = {
         phoneVerified: true,
         verificationStatus: true,
         verifiedAt: true,
+        averageRating: true,
+        reviewCount: true,
         createdAt: true,
         services: {
           where: buildMatchingServiceWhere(),
@@ -222,6 +224,8 @@ export const discoveryRepository = {
         coverImageUrl: true,
         verificationStatus: true,
         verifiedAt: true,
+        averageRating: true,
+        reviewCount: true,
         createdAt: true,
         services: {
           where: buildMatchingServiceWhere(),

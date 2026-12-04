@@ -244,3 +244,29 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/phase7_3.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (platform settings authz/validation, completed booking snapshotted earning math, idempotent settlement initiation, failure recovery releasing earnings, verified `payout.succeeded` webhook completion, Swagger spec).
 - **`tests/phase6_2.integration.test.ts` & `tests/phase7_2.integration.test.ts`:** Updated teardown to remove `VendorEarning` before `Booking` cleanup.
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**40 / 40 Passed** across 16 suites).
+
+---
+
+## Phase 8.1 — Reviews & Ratings
+- **Branch:** `feat/phase-8.1-reviews` (branched from `feat/phase-7.3-settlements`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `ReviewStatus`, `Review` (`bookingId` unique, `rating` 1..5), `Vendor.averageRating`, and `Vendor.reviewCount`.
+- **`prisma/migrations/20261204135010_add_reviews_and_ratings/migration.sql`:** Applied to Neon DB.
+
+### 2. New & Updated Source Files
+- **`src/modules/reviews/`:**
+  - `reviews.utils.ts`: Pure rating aggregator (`computeRatingSummary`) returning `averageRating` (2 decimals), `reviewCount`, and `1..5` histogram.
+  - `reviews.validator.ts`, `reviews.repository.ts`, `reviews.service.ts`, `reviews.controller.ts`, `reviews.routes.ts`: Implemented and documented:
+    - `POST /api/v1/bookings/:bookingId/reviews` (consumer-only, `COMPLETED` bookings only, 1 review per booking)
+    - `GET /api/v1/reviews/me` & `PATCH /api/v1/reviews/:reviewId`
+    - `POST /api/v1/reviews/:reviewId/reply` (`Role.VENDOR` owner official reply)
+    - `GET /api/v1/vendors/me/reviews` & `GET /api/v1/vendors/:slug/reviews`
+    - `GET /api/v1/admin/reviews` & `POST /api/v1/admin/reviews/:reviewId/moderate` (with `AuditLog` + transactional rating recomputation)
+- **`src/modules/discovery/discovery.repository.ts` & `discovery.service.ts`:** Exposed `averageRating` and `reviewCount` in public vendor search cards and profiles.
+- **`src/modules/bookings/bookings.routes.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Wired routes, Swagger `Reviews` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/reviews.unit.test.ts`:** 2 unit tests (rating average/histogram rounding, integer 1..5 & moderation payload validation).
+- **`tests/phase8_1.integration.test.ts`:** 1 comprehensive live integration test against Neon DB & Express app (non-completed/wrong-consumer/duplicate blocks, rating average recalculation on create/edit/hide, vendor reply authorization, public profile & review list PII stripping, admin moderation + `AuditLog`, Swagger spec).
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**43 / 43 Passed** across 18 suites).

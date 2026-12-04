@@ -173,6 +173,12 @@ All checks below were executed after the final code edits:
    - Wired `bookingsService.confirmCompletion` (`BOOKING_COMPLETED`) and 100% forfeited cancellations (`CANCELLATION_FORFEITURE`) to atomically record snapshotted `VendorEarning` entries using the booking's locked `commissionRateBps`.
    - Implemented `src/modules/settlements/` (`GET/PATCH /api/v1/admin/platform-settings`, `GET /api/v1/vendors/me/earnings`, `GET /api/v1/vendors/me/settlements*`, `GET /api/v1/admin/earnings`, `POST/GET /api/v1/admin/settlements*`, `POST /api/v1/admin/settlements/:settlementId/complete`, `POST /api/v1/admin/settlements/:settlementId/fail`) with idempotency keys, vendor row locking, `AuditLog` records, and earning release on payout failure.
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (40/40 passing across Phases 4–7.3).
-14. **Remaining Marketplace Phases (Pending — Next: Phase 8.1):**
-   - Phase 8.1: Reviews & Ratings.
-   - Later phases: Reputation & ranking, reports/disputes/appeals, notifications, dashboard APIs, and production hardening.
+14. **Phase 8.1 — Reviews & Ratings (Completed & Verified):**
+   - Branch: `feat/phase-8.1-reviews` (branched from `feat/phase-7.3-settlements`). Added `ReviewStatus` (`PUBLISHED`, `HIDDEN`, `REMOVED`), `Review` (`bookingId` unique, `rating` 1..5), and `Vendor.{averageRating, reviewCount}` via migration `20261204135010_add_reviews_and_ratings`.
+   - Implemented `src/modules/reviews/` (`POST /api/v1/bookings/:bookingId/reviews`, `GET /api/v1/reviews/me`, `PATCH /api/v1/reviews/:reviewId`, `POST /api/v1/reviews/:reviewId/reply`, `GET /api/v1/vendors/me/reviews`, `GET /api/v1/vendors/:slug/reviews`, `GET /api/v1/admin/reviews`, `POST /api/v1/admin/reviews/:reviewId/moderate`).
+   - Enforced `COMPLETED`-booking-only eligibility, 1 review per booking, vendor row locking with transactional rating recalculation, public star histogram + PII exclusion, and `AuditLog` tracking on admin moderation.
+   - Exposed `averageRating` and `reviewCount` on public discovery vendor listings and profiles (`src/modules/discovery/discovery.repository.ts`, `discovery.service.ts`).
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (43/43 passing across Phases 4–8.1).
+15. **Remaining Marketplace Phases (Pending — Next: Phase 8.2):**
+   - Phase 8.2: Reputation & Ranking.
+   - Later phases: Reports/disputes/appeals, notifications, dashboard APIs, and production hardening.

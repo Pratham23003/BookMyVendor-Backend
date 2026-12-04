@@ -1,7 +1,7 @@
 # BookMyVendor Backend — Phase & Task Tracker
 
-**Current Branch:** `feat/phase-7.3-settlements` (branched from `feat/phase-7.2-refunds`)  
-**Latest Applied Migration:** `20261204132230_add_commission_earnings_settlements`
+**Current Branch:** `feat/phase-8.1-reviews` (branched from `feat/phase-7.3-settlements`)  
+**Latest Applied Migration:** `20261204135010_add_reviews_and_ratings`
 
 Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
 
@@ -126,13 +126,21 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 - **Known Blockers:** Real payment/payout gateway required for live production disbursements
 - **Relevant Files:** `prisma/schema.prisma`, `src/integrations/payment-provider.service.ts`, `src/modules/settlements/*`, `src/modules/bookings/bookings.service.ts`, `src/modules/payments/payments.service.ts`, `src/modules/payments/payments.validator.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/settlements.unit.test.ts`, `tests/phase7_3.integration.test.ts`
 
+### Phase 8.1 — Reviews & Ratings
+- **Objective:** Completed-booking-only consumer reviews (`1–5` stars), consumer review editing, vendor right-of-reply, transactional `Vendor.averageRating` & `Vendor.reviewCount` aggregation exposed in discovery, public review listings with star histogram, and admin moderation with `AuditLog`.
+- **Dependencies:** Phase 6.2
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 43/43 passing across Phases 4–8.1)
+- **Migration Status:** `20261204135010_add_reviews_and_ratings` (applied)
+- **Known Blockers:** None
+- **Relevant Files:** `prisma/schema.prisma`, `src/modules/reviews/*`, `src/modules/bookings/bookings.routes.ts`, `src/modules/discovery/discovery.repository.ts`, `src/modules/discovery/discovery.service.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/reviews.unit.test.ts`, `tests/phase8_1.integration.test.ts`
+
 ---
 
 ## Remaining Phases
 
 | Phase | Objective | Dependencies | Implementation | Testing | Migration |
 |---|---|---|---|---|---|
-| Phase 8.1 | Reviews & Ratings | Phase 6.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.2 | Reputation & Ranking | Phase 4, 8.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.3 | Reports, Disputes & Appeals | Phase 3.4, 6.2, 7.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.4 | Notifications | Phase 5.1–8.3 | `NOT_STARTED` | `NOT_STARTED` | Pending |

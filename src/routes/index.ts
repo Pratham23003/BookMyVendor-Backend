@@ -17,6 +17,11 @@ import {
 } from '../modules/payments/payments.routes.js';
 import { quotationsRouter } from '../modules/quotations/quotations.routes.js';
 import {
+  adminReviewsRouter,
+  publicVendorReviewsRouter,
+  reviewsRouter,
+} from '../modules/reviews/reviews.routes.js';
+import {
   adminBookingsRouter,
   refundsRouter,
 } from '../modules/refunds/refunds.routes.js';
@@ -44,6 +49,7 @@ apiV1Router.use('/admin/vendors', adminVendorsRouter);
 apiV1Router.use('/admin/audit-logs', adminAuditRouter);
 // Mount private /vendors/onboard and /vendors/me* before public /:slug discovery routes
 apiV1Router.use('/vendors', vendorsRouter);
+apiV1Router.use('/vendors', publicVendorReviewsRouter);
 apiV1Router.use('/vendors', discoveryRouter);
 apiV1Router.use('/users', savedVendorsRouter);
 apiV1Router.use('/enquiries', enquiriesRouter);
@@ -52,6 +58,8 @@ apiV1Router.use('/quotations', quotationsRouter);
 apiV1Router.use('/bookings', bookingsRouter);
 apiV1Router.use('/payments', paymentsRouter);
 apiV1Router.use('/refunds', refundsRouter);
+apiV1Router.use('/reviews', reviewsRouter);
+apiV1Router.use('/admin/reviews', adminReviewsRouter);
 apiV1Router.use('/admin/bookings', adminBookingsRouter);
 apiV1Router.use('/admin/platform-settings', adminPlatformSettingsRouter);
 apiV1Router.use('/admin/earnings', adminEarningsRouter);

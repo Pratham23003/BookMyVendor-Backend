@@ -80,6 +80,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Platform commission settings, vendor earnings ledger, and payout settlements',
       },
       {
+        name: 'Reviews',
+        description: 'Verified completed-booking reviews, vendor replies, rating aggregates, and moderation',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },
