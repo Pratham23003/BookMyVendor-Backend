@@ -72,6 +72,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Advance/balance payment initiation, transaction history, and signed provider webhooks',
       },
       {
+        name: 'Refunds',
+        description: 'Cancellation refund allocation, provider refund webhooks, and administrative cancellations',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

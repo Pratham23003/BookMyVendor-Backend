@@ -161,6 +161,12 @@ All checks below were executed after the final code edits:
    - Implemented `src/modules/payments/` (`POST /api/v1/bookings/:bookingId/payments/advance`, `POST /api/v1/bookings/:bookingId/payments/balance`, `GET /api/v1/bookings/:bookingId/payments`, `GET /api/v1/payments/:paymentId`, `POST /api/v1/webhooks/payments/:provider`).
    - Enforced idempotency keys, overpayment bounds, signed webhook verification, event deduplication, atomic booking confirmation on verified advance, and reconciliation routing (`LATE_PAYMENT_AFTER_BOOKING_EXPIRY`) without confirming expired bookings.
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (31/31 passing across Phases 4–7.1).
-12. **Remaining Marketplace Phases (Pending — Next: Phase 7.2):**
-   - Phase 7.2: Cancellations & Refunds.
-   - Later phases: Commission/settlements, reviews, reputation, disputes, notifications, dashboards, and hardening.
+12. **Phase 7.2 — Cancellations & Refunds (Completed & Verified):**
+   - Branch: `feat/phase-7.2-refunds` (branched from `feat/phase-7.1-payments`). Added `RefundStatus`, `Refund`, and `RefundAttempt` with `CHECK ("amountMinor" > 0)` via migration `20261204131018_add_refunds`.
+   - Extended `payment-provider.service.ts` with `createRefund` (`dev-test` only; fail-closed `503` in production) and `paymentsService.processWebhook` with `refund.succeeded` / `refund.failed` reconciliation.
+   - Implemented `src/modules/refunds/` (`POST /api/v1/bookings/:bookingId/refunds`, `GET /api/v1/bookings/:bookingId/refunds`, `GET /api/v1/refunds/:refundId`, `POST /api/v1/admin/bookings/:bookingId/cancel`).
+   - Enforced multi-payment refund allocation (`refunds.allocation.ts`), duplicate refund prevention, never marking refunds succeeded without verified webhook confirmation, and `AuditLog` recording on admin cancellations.
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (35/35 passing across Phases 4–7.2).
+13. **Remaining Marketplace Phases (Pending — Next: Phase 7.3):**
+   - Phase 7.3: Commission, Earnings & Settlements.
+   - Later phases: Reviews, reputation, disputes, notifications, dashboards, and hardening.

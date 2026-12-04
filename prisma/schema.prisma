@@ -145,6 +145,14 @@ enum PaymentPurpose {
   BALANCE
 }
 
+enum RefundStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
 model User {
   id            String        @id
   name          String
@@ -176,6 +184,7 @@ model User {
   idempotencyKeys       IdempotencyKey[]
   initiatedCancellations Cancellation[]        @relation("CancellationInitiator")
   consumerPayments      Payment[]              @relation("ConsumerPayments")
+  initiatedRefunds      Refund[]               @relation("RefundInitiator")
 
   @@map("user")
 }
@@ -743,6 +752,7 @@ model Booking {
   idempotencyKeys IdempotencyKey[]
   payments        Payment[]
   reconciliations PaymentReconciliationRecord[]
+  refunds         Refund[]
 
   @@index([consumerId, status, createdAt])
   @@index([vendorId, status, createdAt])
@@ -801,6 +811,7 @@ model Cancellation {
 
   booking     Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   initiatedBy User    @relation("CancellationInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
+  refunds     Refund[]
 
   @@index([initiatedById])
   @@map("cancellation")
@@ -833,6 +844,7 @@ model Payment {
   vendor          Vendor                        @relation("VendorPayments", fields: [vendorId], references: [id], onDelete: Restrict)
   attempts        PaymentAttempt[]
   reconciliations PaymentReconciliationRecord[]
+  refunds         Refund[]
 
   @@unique([bookingId, consumerId, idempotencyKey])
   @@index([bookingId, purpose, status])
@@ -895,4 +907,52 @@ model PaymentReconciliationRecord {
 
   @@index([bookingId, status])
   @@map("payment_reconciliation_record")
+}
+
+model Refund {
+  id               String       @id @default(uuid(7))
+  bookingId        String
+  cancellationId   String?
+  paymentId        String
+  initiatedById    String
+  provider         String
+  providerRefundId String?      @unique
+  idempotencyKey   String
+  amountMinor      Int
+  currency         String       @default("INR")
+  status           RefundStatus @default(PENDING)
+  reason           String?
+  failureReason    String?
+  succeededAt      DateTime?
+  failedAt         DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  booking      Booking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  cancellation Cancellation?   @relation(fields: [cancellationId], references: [id], onDelete: Restrict)
+  payment      Payment         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  initiatedBy  User            @relation("RefundInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
+  attempts     RefundAttempt[]
+
+  @@unique([paymentId, idempotencyKey])
+  @@index([bookingId, status])
+  @@index([cancellationId])
+  @@map("refund")
+}
+
+model RefundAttempt {
+  id               String       @id @default(uuid(7))
+  refundId         String
+  provider         String
+  providerRefundId String?
+  status           RefundStatus
+  requestPayload   Json?
+  responsePayload  Json?
+  errorMessage     String?
+  createdAt        DateTime     @default(now())
+
+  refund Refund @relation(fields: [refundId], references: [id], onDelete: Cascade)
+
+  @@index([refundId, createdAt])
+  @@map("refund_attempt")
 }

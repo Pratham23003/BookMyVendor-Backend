@@ -23,15 +23,46 @@ export const webhookProviderParamSchema = z.object({
   provider: z.string().trim().min(2).max(50),
 });
 
-export const paymentWebhookPayloadSchema = z.object({
-  eventId: z.string().trim().min(2).max(150),
-  eventType: z.enum(['payment.succeeded', 'payment.failed']),
-  providerOrderId: z.string().trim().min(2).max(150),
-  providerPaymentId: z.string().trim().min(2).max(150).optional(),
-  amountMinor: z.number().int().positive(),
-  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
-  failureReason: z.string().trim().max(500).optional(),
-});
+export const paymentWebhookPayloadSchema = z
+  .object({
+    eventId: z.string().trim().min(2).max(150),
+    eventType: z.enum([
+      'payment.succeeded',
+      'payment.failed',
+      'refund.succeeded',
+      'refund.failed',
+    ]),
+    providerOrderId: z.string().trim().min(2).max(150).optional(),
+    providerPaymentId: z.string().trim().min(2).max(150).optional(),
+    providerRefundId: z.string().trim().min(2).max(150).optional(),
+    amountMinor: z.number().int().positive(),
+    currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
+    failureReason: z.string().trim().max(500).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      (data.eventType === 'payment.succeeded' ||
+        data.eventType === 'payment.failed') &&
+      !data.providerOrderId
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['providerOrderId'],
+        message: 'providerOrderId is required for payment events',
+      });
+    }
+    if (
+      (data.eventType === 'refund.succeeded' ||
+        data.eventType === 'refund.failed') &&
+      !data.providerRefundId
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['providerRefundId'],
+        message: 'providerRefundId is required for refund events',
+      });
+    }
+  });
 
 export type InitiateAdvancePaymentInput = z.infer<
   typeof initiateAdvancePaymentBodySchema

@@ -189,3 +189,28 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/payments.unit.test.ts`:** 2 unit tests (HMAC webhook signature verification & tampering rejection, payload/amount validation).
 - **`tests/phase7_1.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (advance before approval blocked, idempotent advance, invalid webhook signature `401`, duplicate webhook deduplication, partial/full balance & overpayment prevention, late payment after expiry routed to reconciliation without confirming booking, Swagger spec).
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**31 / 31 Passed**).
+
+---
+
+## Phase 7.2 — Cancellations & Refunds
+- **Branch:** `feat/phase-7.2-refunds` (branched from `feat/phase-7.1-payments`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `RefundStatus`, `Refund`, and `RefundAttempt` (`onDelete: Restrict` on `Booking`, `Cancellation`, `Payment`, `User`).
+- **`prisma/migrations/20261204131018_add_refunds/migration.sql`:** Applied to Neon DB with `CHECK ("amountMinor" > 0)`.
+
+### 2. New & Updated Source Files
+- **`src/integrations/payment-provider.service.ts`:** Added `createRefund` (`dev-test` only; fail-closed `503` in production).
+- **`src/modules/refunds/`:**
+  - `refunds.allocation.ts`: Pure multi-payment refund allocator (`allocateRefundAcrossPayments`) capping each payment to its remaining refundable balance.
+  - `refunds.validator.ts`, `refunds.repository.ts`, `refunds.service.ts`, `refunds.controller.ts`, `refunds.routes.ts`: Implemented and documented:
+    - `POST /api/v1/bookings/:bookingId/refunds` (idempotent allocation across settled payments for cancelled or late-paid expired bookings)
+    - `GET /api/v1/bookings/:bookingId/refunds` & `GET /api/v1/refunds/:refundId`
+    - `POST /api/v1/admin/bookings/:bookingId/cancel` (`Role.ADMIN`, configurable refund percentage + `AuditLog`)
+- **`src/modules/payments/payments.validator.ts` & `payments.service.ts`:** Added verified `refund.succeeded` and `refund.failed` webhook handling updating `Refund`, `Payment.refundedAmountMinor`, `Booking.refundedAmountMinor`, and `Booking.paymentStatus`.
+- **`src/modules/bookings/bookings.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Wired routes, Swagger `Refunds` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/refunds.unit.test.ts`:** 2 unit tests (multi-payment allocation + exhausted payment skipping).
+- **`tests/phase7_2.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (partial refund across Advance + Balance payments, duplicate refund prevention, `refund.succeeded` & `refund.failed` webhooks, admin cancellation + `AuditLog`, Swagger spec).
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**35 / 35 Passed**).

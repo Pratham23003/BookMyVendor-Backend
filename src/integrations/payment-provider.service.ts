@@ -15,11 +15,26 @@ export interface CreatePaymentOrderResult {
   clientPayload: Record<string, unknown>;
 }
 
+export interface CreateRefundInput {
+  refundId: string;
+  providerPaymentId: string;
+  amountMinor: number;
+  currency: string;
+  reason?: string | null;
+}
+
+export interface CreateRefundResult {
+  provider: string;
+  providerRefundId: string;
+  rawResponse: Record<string, unknown>;
+}
+
 export interface PaymentProviderAdapter {
   readonly name: string;
   createOrder(
     input: CreatePaymentOrderInput
   ): Promise<CreatePaymentOrderResult>;
+  createRefund(input: CreateRefundInput): Promise<CreateRefundResult>;
   verifyWebhookSignature(rawPayload: string, signature: string | undefined): boolean;
 }
 
@@ -56,6 +71,27 @@ const devTestPaymentProvider: PaymentProviderAdapter = {
         mode: 'dev-test',
         providerOrderId,
         bookingReference: input.bookingReference,
+        amountMinor: input.amountMinor,
+        currency: input.currency,
+      },
+    };
+  },
+
+  async createRefund(input: CreateRefundInput): Promise<CreateRefundResult> {
+    if (env.NODE_ENV === 'production') {
+      throw ApiError.serviceUnavailable(
+        'Development test refund provider cannot be used in production'
+      );
+    }
+
+    const providerRefundId = `dev_refund_${crypto.randomBytes(8).toString('hex')}`;
+    return {
+      provider: this.name,
+      providerRefundId,
+      rawResponse: {
+        mode: 'dev-test',
+        providerRefundId,
+        providerPaymentId: input.providerPaymentId,
         amountMinor: input.amountMinor,
         currency: input.currency,
       },

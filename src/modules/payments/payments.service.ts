@@ -6,10 +6,12 @@ import {
   BookingStatus,
   PaymentPurpose,
   PaymentTransactionStatus,
+  RefundStatus,
 } from '../../generated/prisma/enums.js';
 import { paymentProviderService } from '../../integrations/payment-provider.service.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { bookingsRepository } from '../bookings/bookings.repository.js';
+import { refundsRepository } from '../refunds/refunds.repository.js';
 import { paymentsRepository } from './payments.repository.js';
 import type {
   InitiateAdvancePaymentInput,
@@ -367,8 +369,227 @@ export const paymentsService = {
     }
 
     return prisma.$transaction(async (tx) => {
+      if (
+        payload.eventType === 'refund.succeeded' ||
+        payload.eventType === 'refund.failed'
+      ) {
+        const refund = await refundsRepository.findByProviderRefundId(
+          payload.providerRefundId!,
+          tx
+        );
+        if (!refund) {
+          await tx.paymentWebhookEvent.update({
+            where: { id: webhookEventId },
+            data: {
+              processed: true,
+              processedAt: new Date(),
+              processingNote: 'Refund record not found',
+            },
+          });
+          throw ApiError.notFound('Refund record not found');
+        }
+
+        await bookingsRepository.lockBooking(tx, refund.bookingId);
+        const booking = (await bookingsRepository.findById(
+          refund.bookingId,
+          tx
+        ))!;
+        const now = new Date();
+
+        if (
+          payload.amountMinor !== refund.amountMinor ||
+          payload.currency !== refund.currency
+        ) {
+          await tx.paymentReconciliationRecord.create({
+            data: {
+              bookingId: booking.id,
+              paymentId: refund.paymentId,
+              provider: params.providerName,
+              providerEventId: payload.eventId,
+              reason: 'REFUND_AMOUNT_OR_CURRENCY_MISMATCH',
+              amountMinor: payload.amountMinor,
+              currency: payload.currency,
+              status: 'OPEN',
+            },
+          });
+          await tx.paymentWebhookEvent.update({
+            where: { id: webhookEventId },
+            data: {
+              processed: true,
+              processedAt: now,
+              processingNote: 'Refund amount/currency mismatch recorded',
+            },
+          });
+          return {
+            deduplicated: false,
+            reconciled: true,
+            reason: 'REFUND_AMOUNT_OR_CURRENCY_MISMATCH',
+          };
+        }
+
+        if (payload.eventType === 'refund.failed') {
+          if (
+            refund.status === RefundStatus.PENDING ||
+            refund.status === RefundStatus.PROCESSING
+          ) {
+            await tx.refund.update({
+              where: { id: refund.id },
+              data: {
+                status: RefundStatus.FAILED,
+                failedAt: now,
+                failureReason:
+                  payload.failureReason ?? 'Provider reported refund failure',
+              },
+            });
+            await tx.refundAttempt.create({
+              data: {
+                refundId: refund.id,
+                provider: params.providerName,
+                providerRefundId: refund.providerRefundId,
+                status: RefundStatus.FAILED,
+                errorMessage: payload.failureReason ?? 'Refund failed',
+                responsePayload: payload as unknown as Prisma.InputJsonValue,
+              },
+            });
+          }
+
+          await tx.paymentWebhookEvent.update({
+            where: { id: webhookEventId },
+            data: {
+              processed: true,
+              processedAt: now,
+              processingNote: 'Processed refund.failed',
+            },
+          });
+          return { deduplicated: false, status: 'REFUND_FAILED' };
+        }
+
+        if (refund.status === RefundStatus.SUCCEEDED) {
+          await tx.paymentWebhookEvent.update({
+            where: { id: webhookEventId },
+            data: {
+              processed: true,
+              processedAt: now,
+              processingNote: 'Refund already marked SUCCEEDED',
+            },
+          });
+          return { deduplicated: false, alreadySucceeded: true };
+        }
+
+        const payment = (await paymentsRepository.findById(
+          refund.paymentId,
+          tx
+        ))!;
+        const nextPaymentRefunded =
+          payment.refundedAmountMinor + refund.amountMinor;
+        const nextBookingRefunded =
+          booking.refundedAmountMinor + refund.amountMinor;
+
+        if (
+          nextPaymentRefunded > payment.amountMinor ||
+          nextBookingRefunded > booking.paidAmountMinor
+        ) {
+          await tx.paymentReconciliationRecord.create({
+            data: {
+              bookingId: booking.id,
+              paymentId: payment.id,
+              provider: params.providerName,
+              providerEventId: payload.eventId,
+              reason: 'REFUND_EXCEEDS_COLLECTED_FUNDS',
+              amountMinor: refund.amountMinor,
+              currency: refund.currency,
+              status: 'OPEN',
+            },
+          });
+          await tx.paymentWebhookEvent.update({
+            where: { id: webhookEventId },
+            data: {
+              processed: true,
+              processedAt: now,
+              processingNote: 'Refund exceeds collected funds',
+            },
+          });
+          return {
+            deduplicated: false,
+            reconciled: true,
+            reason: 'REFUND_EXCEEDS_COLLECTED_FUNDS',
+          };
+        }
+
+        await tx.refund.update({
+          where: { id: refund.id },
+          data: {
+            status: RefundStatus.SUCCEEDED,
+            succeededAt: now,
+          },
+        });
+
+        await tx.refundAttempt.create({
+          data: {
+            refundId: refund.id,
+            provider: params.providerName,
+            providerRefundId: refund.providerRefundId,
+            status: RefundStatus.SUCCEEDED,
+            responsePayload: payload as unknown as Prisma.InputJsonValue,
+          },
+        });
+
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            refundedAmountMinor: nextPaymentRefunded,
+            status:
+              nextPaymentRefunded >= payment.amountMinor
+                ? PaymentTransactionStatus.REFUNDED
+                : PaymentTransactionStatus.PARTIALLY_REFUNDED,
+          },
+        });
+
+        const nextBookingPaymentStatus = computeAggregatePaymentStatus(
+          booking.paidAmountMinor,
+          booking.totalAmountMinor,
+          nextBookingRefunded
+        );
+
+        await tx.booking.update({
+          where: { id: booking.id },
+          data: {
+            refundedAmountMinor: nextBookingRefunded,
+            paymentStatus: nextBookingPaymentStatus,
+          },
+        });
+
+        if (
+          booking.status === BookingStatus.EXPIRED &&
+          nextBookingRefunded >= booking.paidAmountMinor
+        ) {
+          await tx.paymentReconciliationRecord.updateMany({
+            where: {
+              bookingId: booking.id,
+              status: 'REFUND_REQUIRED',
+            },
+            data: { status: 'RESOLVED' },
+          });
+        }
+
+        await tx.paymentWebhookEvent.update({
+          where: { id: webhookEventId },
+          data: {
+            processed: true,
+            processedAt: now,
+            processingNote: 'Refund verified and applied',
+          },
+        });
+
+        return {
+          deduplicated: false,
+          status: 'REFUND_SUCCEEDED',
+          bookingPaymentStatus: nextBookingPaymentStatus,
+        };
+      }
+
       const payment = await paymentsRepository.findByProviderOrderId(
-        payload.providerOrderId,
+        payload.providerOrderId!,
         tx
       );
       if (!payment) {

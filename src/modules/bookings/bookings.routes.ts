@@ -23,6 +23,11 @@ import {
   initiateBalancePaymentBodySchema,
 } from '../payments/payments.validator.js';
 import {
+  initiateBookingRefunds,
+  listBookingRefunds,
+} from '../refunds/refunds.controller.js';
+import { initiateRefundBodySchema } from '../refunds/refunds.validator.js';
+import {
   bookingIdParamSchema,
   bookingReasonBodySchema,
   listBookingsQuerySchema,
@@ -320,6 +325,59 @@ bookingsRouter.get(
   requireAuth,
   validateRequest({ params: bookingIdParamSchema }),
   listBookingPayments
+);
+
+/**
+ * @openapi
+ * /bookings/{bookingId}/refunds:
+ *   post:
+ *     tags:
+ *       - Refunds
+ *     summary: Initiate refund allocation across settled payments for a cancelled or expired-late-paid booking
+ *     parameters:
+ *       - in: path
+ *         name: bookingId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       201:
+ *         description: Refunds initiated and awaiting provider confirmation
+ *       200:
+ *         description: Idempotent replay of existing refund records
+ *       409:
+ *         description: Booking not eligible for refund
+ */
+bookingsRouter.post(
+  '/:bookingId/refunds',
+  requireAuth,
+  validateRequest({
+    params: bookingIdParamSchema,
+    body: initiateRefundBodySchema,
+  }),
+  initiateBookingRefunds
+);
+
+/**
+ * @openapi
+ * /bookings/{bookingId}/refunds:
+ *   get:
+ *     tags:
+ *       - Refunds
+ *     summary: List refund transactions for a booking
+ *     parameters:
+ *       - in: path
+ *         name: bookingId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       200:
+ *         description: Booking refunds retrieved successfully
+ */
+bookingsRouter.get(
+  '/:bookingId/refunds',
+  requireAuth,
+  validateRequest({ params: bookingIdParamSchema }),
+  listBookingRefunds
 );
 
 /**
