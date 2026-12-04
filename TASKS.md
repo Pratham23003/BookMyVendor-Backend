@@ -1,7 +1,7 @@
 # BookMyVendor Backend — Phase & Task Tracker
 
-**Current Branch:** `feat/phase-4-discovery`  
-**Latest Applied Migration:** `20261204112814_add_saved_vendor`
+**Current Branch:** `feat/phase-5.1-enquiries` (branched from `feat/phase-4-discovery`)  
+**Latest Applied Migration:** `20261204123253_add_consumer_enquiry`
 
 Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
 
@@ -63,13 +63,21 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 - **Known Blockers:** None
 - **Relevant Files:** `src/config/discovery.ts`, `src/modules/discovery/*`, `src/modules/saved-vendors/*`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/discovery.unit.test.ts`, `tests/phase4.integration.test.ts`
 
+### Phase 5.1 — Consumer Enquiries
+- **Objective:** Consumer enquiry submission to eligible vendors, participant-only access, vendor/consumer enquiry listing, decline/cancel/close lifecycle, spam & duplicate protection.
+- **Dependencies:** Phase 4
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 14/14 passing across Phase 4 & 5.1)
+- **Migration Status:** `20261204123253_add_consumer_enquiry` (applied)
+- **Known Blockers:** None
+- **Relevant Files:** `prisma/schema.prisma`, `src/modules/enquiries/*`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/enquiries.unit.test.ts`, `tests/phase5_1.integration.test.ts`
+
 ---
 
 ## Remaining Phases
 
 | Phase | Objective | Dependencies | Implementation | Testing | Migration |
 |---|---|---|---|---|---|
-| Phase 5.1 | Consumer Enquiries | Phase 4 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 5.2 | Conversations & Messaging (REST + Socket.IO) | Phase 5.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 6.1 | Customized Quotations | Phase 5.1, 5.2 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 6.2 | Booking Lifecycle (24h approval, 30m payment) | Phase 6.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |

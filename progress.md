@@ -133,6 +133,11 @@ All checks below were executed after the final code edits:
    - Enforced strict public eligibility (`VERIFIED`, `ACTIVE`, `isPublished`, active owner, no blocking active penalties, >= 1 active service in active category), single-service category+price filtering, configurable 60/25/15 ranking minus active `RANKING_PENALTY`, and zero private field exposure.
    - Added automated test runner (`npm test` via `tsx --test`) with `tests/discovery.unit.test.ts` (5 unit tests) and `tests/phase4.integration.test.ts` (5 live Neon DB integration tests).
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (10/10 passing).
-7. **Remaining Marketplace Phases (Pending — Next: Phase 5.1):**
-   - Phase 5.1: Consumer Enquiries.
-   - Later phases: Messaging, quotations, bookings, payments, commission/settlements, reviews, disputes, notifications, dashboards, and hardening.
+7. **Phase 5.1 — Consumer Enquiries (Completed & Verified):**
+   - Branch: `feat/phase-5.1-enquiries` (branched from `feat/phase-4-discovery`). Added `EnquiryStatus` (`OPEN`, `IN_DISCUSSION`, `DECLINED`, `CLOSED`, `CANCELLED`) and `Enquiry` model (`onDelete: Restrict` on `User` and `Vendor`) + DB `CHECK` constraints (`"budgetMinor" IS NULL OR "budgetMinor" > 0`, `"eventEndAt" IS NULL OR "eventEndAt" >= "eventStartAt"`) via migration `20261204123253_add_consumer_enquiry`.
+   - Implemented `src/modules/enquiries/` (`POST /api/v1/enquiries`, `GET /api/v1/enquiries/me`, `GET /api/v1/enquiries/:enquiryId`, `GET /api/v1/vendors/me/enquiries`, `POST /api/v1/enquiries/:enquiryId/decline`, `POST /api/v1/enquiries/:enquiryId/cancel`, `POST /api/v1/enquiries/:enquiryId/close`).
+   - Enforced self-enquiry block, full vendor eligibility + `BOOKING_RESTRICTION` check, active vendor-owned service validation, rate limiting + duplicate active enquiry conflict checks, participant-only access, historical access preservation, and atomic state transitions.
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (14/14 passing across Phase 4 + Phase 5.1 unit & live Neon DB integration tests).
+8. **Remaining Marketplace Phases (Pending — Next: Phase 5.2):**
+   - Phase 5.2: Conversations & Messaging (REST + Socket.IO).
+   - Later phases: Quotations, bookings, payments, commission/settlements, reviews, disputes, notifications, dashboards, and hardening.

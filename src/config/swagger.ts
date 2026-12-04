@@ -52,6 +52,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Authenticated user saved vendor bookmarks',
       },
       {
+        name: 'Enquiries',
+        description: 'Consumer enquiries and vendor enquiry lifecycle management',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

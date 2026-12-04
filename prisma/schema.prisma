@@ -87,6 +87,14 @@ enum VendorPenaltyType {
   PERMANENT_BAN
 }
 
+enum EnquiryStatus {
+  OPEN
+  IN_DISCUSSION
+  DECLINED
+  CLOSED
+  CANCELLED
+}
+
 model User {
   id            String        @id
   name          String
@@ -107,6 +115,7 @@ model User {
   revokedPenalties      VendorPenalty[]        @relation("PenaltyRevoker")
   auditLogs             AuditLog[]             @relation("AuditActor")
   savedVendors          SavedVendor[]
+  consumerEnquiries     Enquiry[]              @relation("ConsumerEnquiries")
 
   @@map("user")
 }
@@ -208,6 +217,7 @@ model Vendor {
   penalties     VendorPenalty[]
   phoneOtps     VendorPhoneOtp[]
   savedByUsers  SavedVendor[]
+  enquiries     Enquiry[]            @relation("VendorEnquiries")
 
   @@index([city, state])
   @@index([verificationStatus, isPublished, operationalStatus])
@@ -244,6 +254,7 @@ model Service {
 
   vendor   Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
   category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  enquiries Enquiry[]
 
   @@index([vendorId])
   @@index([categoryId])
@@ -431,4 +442,37 @@ model SavedVendor {
   @@index([userId, createdAt])
   @@index([vendorId])
   @@map("saved_vendor")
+}
+
+model Enquiry {
+  id                 String        @id @default(uuid(7))
+  consumerId         String
+  vendorId           String
+  serviceId          String?
+  eventType          String
+  eventStartAt       DateTime
+  eventEndAt         DateTime?
+  eventLocation      String
+  eventCity          String
+  eventState         String
+  requirements       String
+  budgetMinor        Int?
+  currency           String        @default("INR")
+  status             EnquiryStatus @default(OPEN)
+  declineReason      String?
+  cancellationReason String?
+  declinedAt         DateTime?
+  cancelledAt        DateTime?
+  closedAt           DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  consumer User     @relation("ConsumerEnquiries", fields: [consumerId], references: [id], onDelete: Restrict)
+  vendor   Vendor   @relation("VendorEnquiries", fields: [vendorId], references: [id], onDelete: Restrict)
+  service  Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  @@index([consumerId, createdAt])
+  @@index([vendorId, status, createdAt])
+  @@index([serviceId])
+  @@map("enquiry")
 }

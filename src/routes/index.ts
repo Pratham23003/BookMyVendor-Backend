@@ -6,6 +6,7 @@ import {
   categoriesRouter,
 } from '../modules/categories/categories.routes.js';
 import { discoveryRouter } from '../modules/discovery/discovery.routes.js';
+import { enquiriesRouter } from '../modules/enquiries/enquiries.routes.js';
 import { adminVendorsRouter } from '../modules/enforcement/enforcement.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { savedVendorsRouter } from '../modules/saved-vendors/saved-vendors.routes.js';
@@ -29,5 +30,6 @@ apiV1Router.use('/admin/audit-logs', adminAuditRouter);
 apiV1Router.use('/vendors', vendorsRouter);
 apiV1Router.use('/vendors', discoveryRouter);
 apiV1Router.use('/users', savedVendorsRouter);
+apiV1Router.use('/enquiries', enquiriesRouter);
 
 export { apiV1Router };

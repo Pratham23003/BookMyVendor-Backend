@@ -49,3 +49,33 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/discovery.unit.test.ts`:** 5 unit tests (search relevance, profile/portfolio completeness, ranking penalty deduction, query validation).
 - **`tests/phase4.integration.test.ts`:** 5 live integration tests against Neon DB & Express app (eligibility & private-field exclusion, same-service category+price filtering, ranking penalty + deterministic sorting/pagination, public profile/services/portfolio/suggestions/locations + 404 for ineligible vendors, and concurrency-safe Saved Vendors + Better Auth cookie auth + unavailable vendor handling + Swagger spec).
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**10 / 10 Passed**).
+
+---
+
+## Phase 5.1 — Consumer Enquiries
+- **Branch:** `feat/phase-5.1-enquiries` (branched from `feat/phase-4-discovery`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `EnquiryStatus` enum (`OPEN`, `IN_DISCUSSION`, `DECLINED`, `CLOSED`, `CANCELLED`) and `Enquiry` model (`UUID v7`, `onDelete: Restrict` on `User` & `Vendor`, `onDelete: SetNull` on `Service`, indexes on `(consumerId, createdAt)`, `(vendorId, status, createdAt)`, and `serviceId`).
+- **`prisma/migrations/20261204123253_add_consumer_enquiry/migration.sql`:** Created and applied `enquiry` table migration to Neon DB with `CHECK` constraints for positive `budgetMinor` and valid `eventEndAt >= eventStartAt`.
+
+### 2. New & Updated Source Files
+- **`src/modules/enquiries/`:**
+  - `enquiries.validator.ts`: Zod validation for enquiry creation (future `eventStartAt`, `eventEndAt >= eventStartAt`, positive `budgetMinor`, ISO currency), pagination/status filter, and optional decline/cancel reason.
+  - `enquiries.repository.ts` & `enquiries.service.ts`: Enforces self-enquiry rejection, vendor eligibility + `BOOKING_RESTRICTION` check, active vendor-owned service validation, duplicate active enquiry (`409`) and max-5 active enquiries per vendor (`409`) checks, participant-only access (`403`), historical access even after vendor suspension, and atomic status transitions.
+  - `enquiries.controller.ts` & `enquiries.routes.ts`: Implemented with rate limiting (`30` / 15m on `POST /enquiries`) and Swagger docs:
+    - `POST /api/v1/enquiries`
+    - `GET /api/v1/enquiries/me`
+    - `GET /api/v1/enquiries/:enquiryId`
+    - `GET /api/v1/vendors/me/enquiries`
+    - `POST /api/v1/enquiries/:enquiryId/decline`
+    - `POST /api/v1/enquiries/:enquiryId/cancel`
+    - `POST /api/v1/enquiries/:enquiryId/close`
+- **`src/modules/vendors/vendors.routes.ts` & `src/routes/index.ts` & `src/config/swagger.ts`:** Wired routes and `Enquiries` OpenAPI tag.
+- **`package.json`:** Restored exact `prisma@^7.10.1` and `swagger-jsdoc@^6.3.0` versions matching `package-lock.json`.
+- **`TASKS.md` & `progress.md`:** Updated Phase 5.1 status to `VERIFIED`.
+
+### 3. Automated Tests & Verification
+- **`tests/enquiries.unit.test.ts`:** 2 unit tests (valid payload + past/invalid date/non-positive budget rejections).
+- **`tests/phase5_1.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (unauth/self-enquiry/restricted-vendor/service-mismatch checks, duplicate prevention, cross-user access blocking, decline/cancel/close transitions, historical access after vendor suspension, Swagger endpoints).
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**14 / 14 Passed** across Phase 4 & 5.1).
