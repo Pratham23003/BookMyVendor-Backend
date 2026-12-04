@@ -1,7 +1,7 @@
 # BookMyVendor Backend — Phase & Task Tracker
 
-**Current Branch:** `feat/phase-8.1-reviews` (branched from `feat/phase-7.3-settlements`)  
-**Latest Applied Migration:** `20261204135010_add_reviews_and_ratings`
+**Current Branch:** `feat/phase-8.2-reputation-ranking` (branched from `feat/phase-8.1-reviews`)  
+**Latest Applied Migration:** `20261204135737_add_reputation_and_ranking`
 
 Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
 
@@ -135,13 +135,21 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 - **Known Blockers:** None
 - **Relevant Files:** `prisma/schema.prisma`, `src/modules/reviews/*`, `src/modules/bookings/bookings.routes.ts`, `src/modules/discovery/discovery.repository.ts`, `src/modules/discovery/discovery.service.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/reviews.unit.test.ts`, `tests/phase8_1.integration.test.ts`
 
+### Phase 8.2 — Reputation & Ranking
+- **Objective:** Composite vendor reputation scoring (`ReputationTier`, `VendorReputationSnapshot`), confidence-smoothed rating/reliability/responsiveness/experience metrics, automatic refresh hooks on review/booking/penalty changes, discovery ranking integration (`45/20/10/25` weights minus penalties), `top_rated` / `most_reviewed` sorting & `minRating` filtering, and vendor/public/admin reputation endpoints.
+- **Dependencies:** Phase 4, 8.1
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 47/47 passing across Phases 4–8.2)
+- **Migration Status:** `20261204135737_add_reputation_and_ranking` (applied)
+- **Known Blockers:** None
+- **Relevant Files:** `prisma/schema.prisma`, `src/config/discovery.ts`, `src/modules/reputation/*`, `src/modules/discovery/*`, `src/modules/reviews/reviews.service.ts`, `src/modules/bookings/bookings.service.ts`, `src/modules/enforcement/enforcement.service.ts`, `src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/reputation.unit.test.ts`, `tests/phase8_2.integration.test.ts`
+
 ---
 
 ## Remaining Phases
 
 | Phase | Objective | Dependencies | Implementation | Testing | Migration |
 |---|---|---|---|---|---|
-| Phase 8.2 | Reputation & Ranking | Phase 4, 8.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.3 | Reports, Disputes & Appeals | Phase 3.4, 6.2, 7.1 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.4 | Notifications | Phase 5.1–8.3 | `NOT_STARTED` | `NOT_STARTED` | Pending |
 | Phase 8.5 | Dashboard APIs (Consumer, Vendor, Admin) | Phase 4–8.4 | `NOT_STARTED` | `NOT_STARTED` | Pending |

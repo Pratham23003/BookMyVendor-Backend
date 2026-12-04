@@ -47,10 +47,13 @@ const discoveryRouter = Router();
  *         name: maxPrice
  *         schema: { type: integer, minimum: 0 }
  *       - in: query
+ *         name: minRating
+ *         schema: { type: number, minimum: 1, maximum: 5 }
+ *       - in: query
  *         name: sort
  *         schema:
  *           type: string
- *           enum: [recommended, price_asc, price_desc, name_asc, name_desc, newest]
+ *           enum: [recommended, top_rated, most_reviewed, price_asc, price_desc, name_asc, name_desc, newest]
  *       - in: query
  *         name: page
  *         schema: { type: integer, minimum: 1, default: 1 }

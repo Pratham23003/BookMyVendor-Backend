@@ -7,6 +7,7 @@ import {
   VendorOperationalStatus,
 } from '../../generated/prisma/enums.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { reputationService } from '../reputation/reputation.service.js';
 import { settlementsService } from '../settlements/settlements.service.js';
 import { vendorsRepository } from '../vendors/vendors.repository.js';
 import {
@@ -484,6 +485,13 @@ export const bookingsService = {
         });
       }
 
+      if (initiatorRole === 'VENDOR') {
+        await reputationService.recomputeVendorReputationTx(
+          tx,
+          current.vendorId
+        );
+      }
+
       return bookingsRepository.findById(current.id, tx);
     });
 
@@ -583,6 +591,11 @@ export const bookingsService = {
         bookingId: current.id,
         sourceEvent: 'BOOKING_COMPLETED',
       });
+
+      await reputationService.recomputeVendorReputationTx(
+        tx,
+        current.vendorId
+      );
 
       return bookingsRepository.findById(current.id, tx);
     });

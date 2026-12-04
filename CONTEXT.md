@@ -270,3 +270,28 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/reviews.unit.test.ts`:** 2 unit tests (rating average/histogram rounding, integer 1..5 & moderation payload validation).
 - **`tests/phase8_1.integration.test.ts`:** 1 comprehensive live integration test against Neon DB & Express app (non-completed/wrong-consumer/duplicate blocks, rating average recalculation on create/edit/hide, vendor reply authorization, public profile & review list PII stripping, admin moderation + `AuditLog`, Swagger spec).
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**43 / 43 Passed** across 18 suites).
+
+---
+
+## Phase 8.2 — Reputation & Ranking
+- **Branch:** `feat/phase-8.2-reputation-ranking` (branched from `feat/phase-8.1-reviews`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `ReputationTier` (`NEW`, `BRONZE`, `SILVER`, `GOLD`, `TOP_RATED`), `Vendor.reputationScore` (default `50`), `Vendor.reputationTier`, `Vendor.reputationUpdatedAt`, and `VendorReputationSnapshot`.
+- **`prisma/migrations/20261204135737_add_reputation_and_ranking/migration.sql`:** Applied to Neon DB.
+
+### 2. New & Updated Source Files
+- **`src/modules/reputation/`:**
+  - `reputation.scoring.ts`: Pure deterministic reputation breakdown engine (`computeReputationBreakdown`: confidence-smoothed ratings, completion reliability, enquiry responsiveness, experience, penalty deductions, and `NEW`–`TOP_RATED` tier thresholds).
+  - `reputation.validator.ts`, `reputation.repository.ts`, `reputation.service.ts`, `reputation.controller.ts`, `reputation.routes.ts`: Implemented and documented:
+    - `GET /api/v1/vendors/me/reputation` (vendor score, breakdown & snapshot history)
+    - `GET /api/v1/vendors/:slug/reputation` (public eligible vendor reputation summary)
+    - `POST /api/v1/admin/reputation/vendors/:vendorId/recompute` & `POST /api/v1/admin/reputation/recompute-all` (with `AuditLog`)
+- **Automatic Hooks:** Wired transactional recomputation in `src/modules/reviews/reviews.service.ts`, `src/modules/bookings/bookings.service.ts`, and `src/modules/enforcement/enforcement.service.ts`.
+- **Discovery & Ranking (`src/config/discovery.ts` & `src/modules/discovery/*`):** Updated weights (`0.45` search relevance, `0.20` profile completeness, `0.10` portfolio completeness, `0.25` reputationScore minus active penalties), added `minRating` filter, added `top_rated` / `most_reviewed` sort modes, and exposed `reputationScore`/`reputationTier` on public discovery cards and profiles.
+- **`src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Wired routes, Swagger `Reputation` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/reputation.unit.test.ts`:** 3 unit tests (cold-start neutral 50 baseline & 1-review smoothing, `TOP_RATED` + penalty deduction math, `computeVendorRanking` reputation integration).
+- **`tests/phase8_2.integration.test.ts`:** 1 live integration test against Neon DB & Express app (automatic recomputation after completion/review, public & vendor reputation endpoints, `recommended`/`top_rated`/`minRating` ranking, `RANKING_PENALTY` issue/revoke rank inversion & recovery, admin recompute + Swagger spec).
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**47 / 47 Passed** across 20 suites).

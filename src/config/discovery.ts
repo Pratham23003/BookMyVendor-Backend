@@ -1,7 +1,8 @@
 export const DISCOVERY_RANKING_WEIGHTS = {
-  searchRelevance: 0.6,
-  profileCompleteness: 0.25,
-  portfolioCompleteness: 0.15,
+  searchRelevance: 0.45,
+  profileCompleteness: 0.2,
+  portfolioCompleteness: 0.1,
+  reputationScore: 0.25,
 } as const;
 
 export const DISCOVERY_PAGINATION = {

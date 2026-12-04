@@ -7,6 +7,7 @@ import {
 } from '../../generated/prisma/enums.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { auditService } from '../audit/audit.service.js';
+import { reputationService } from '../reputation/reputation.service.js';
 import { enforcementRepository } from './enforcement.repository.js';
 import type {
   IssuePenaltyBodyInput,
@@ -346,6 +347,10 @@ export const enforcementService = {
         },
       });
 
+      if (input.penaltyType === VendorPenaltyType.RANKING_PENALTY) {
+        await reputationService.recomputeVendorReputationTx(tx, vendor.id);
+      }
+
       await auditService.record(tx, {
         actorUserId: adminUserId,
         action: 'VENDOR_PENALTY_ISSUED',
@@ -440,6 +445,10 @@ export const enforcementService = {
         reason,
         metadata: { vendorId, penaltyType: penalty.penaltyType },
       });
+
+      if (penalty.penaltyType === VendorPenaltyType.RANKING_PENALTY) {
+        await reputationService.recomputeVendorReputationTx(tx, vendorId);
+      }
 
       return { penalty: updatedPenalty };
     });

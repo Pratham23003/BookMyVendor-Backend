@@ -175,6 +175,14 @@ enum ReviewStatus {
   REMOVED
 }
 
+enum ReputationTier {
+  NEW
+  BRONZE
+  SILVER
+  GOLD
+  TOP_RATED
+}
+
 model User {
   id            String        @id
   name          String
@@ -301,9 +309,12 @@ model Vendor {
   verificationStatus VendorVerificationStatus @default(UNVERIFIED)
   isPublished        Boolean                  @default(false)
   operationalStatus  VendorOperationalStatus  @default(ACTIVE)
-  averageRating      Float                    @default(0)
-  reviewCount        Int                      @default(0)
-  createdAt          DateTime                 @default(now())
+  averageRating       Float                    @default(0)
+  reviewCount         Int                      @default(0)
+  reputationScore     Float                    @default(50)
+  reputationTier      ReputationTier           @default(NEW)
+  reputationUpdatedAt DateTime?
+  createdAt           DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
 
   owner         User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
@@ -319,8 +330,9 @@ model Vendor {
   bookings      Booking[]            @relation("VendorBookings")
   payments      Payment[]            @relation("VendorPayments")
   earnings      VendorEarning[]      @relation("VendorEarnings")
-  settlements   Settlement[]         @relation("VendorSettlements")
-  reviews       Review[]             @relation("VendorReviews")
+  settlements         Settlement[]               @relation("VendorSettlements")
+  reviews             Review[]                   @relation("VendorReviews")
+  reputationSnapshots VendorReputationSnapshot[] @relation("VendorReputationSnapshots")
 
   @@index([city, state])
   @@index([verificationStatus, isPublished, operationalStatus])
@@ -1091,4 +1103,26 @@ model Review {
   @@index([vendorId, status, createdAt])
   @@index([consumerId, createdAt])
   @@map("review")
+}
+
+model VendorReputationSnapshot {
+  id                      String         @id @default(uuid(7))
+  vendorId                String
+  averageRating           Float
+  reviewCount             Int
+  completedBookingsCount  Int
+  totalBookingsCount      Int
+  completionRate          Float
+  vendorCancellationCount Int
+  responseRate            Float
+  activePenaltyScore      Float
+  reputationScore         Float
+  tier                    ReputationTier
+  breakdown               Json
+  computedAt              DateTime       @default(now())
+
+  vendor Vendor @relation("VendorReputationSnapshots", fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, computedAt])
+  @@map("vendor_reputation_snapshot")
 }

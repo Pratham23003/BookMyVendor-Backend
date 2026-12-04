@@ -163,6 +163,8 @@ export const discoveryRepository = {
         verifiedAt: true,
         averageRating: true,
         reviewCount: true,
+        reputationScore: true,
+        reputationTier: true,
         createdAt: true,
         services: {
           where: buildMatchingServiceWhere(),
@@ -226,6 +228,8 @@ export const discoveryRepository = {
         verifiedAt: true,
         averageRating: true,
         reviewCount: true,
+        reputationScore: true,
+        reputationTier: true,
         createdAt: true,
         services: {
           where: buildMatchingServiceWhere(),

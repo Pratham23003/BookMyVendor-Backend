@@ -84,6 +84,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Verified completed-booking reviews, vendor replies, rating aggregates, and moderation',
       },
       {
+        name: 'Reputation',
+        description: 'Composite vendor reputation scores, tiers, snapshot history, and discovery ranking',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

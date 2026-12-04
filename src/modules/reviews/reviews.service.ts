@@ -3,6 +3,7 @@ import { BookingStatus, ReviewStatus } from '../../generated/prisma/enums.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { auditService } from '../audit/audit.service.js';
 import { discoveryRepository } from '../discovery/discovery.repository.js';
+import { reputationService } from '../reputation/reputation.service.js';
 import { reviewsRepository } from './reviews.repository.js';
 import type {
   CreateReviewInput,
@@ -68,6 +69,7 @@ export const reviewsService = {
         tx,
         booking.vendorId
       );
+      await reputationService.recomputeVendorReputationTx(tx, booking.vendorId);
 
       const review = (await reviewsRepository.findById(created.id, tx))!;
       return {
@@ -112,6 +114,7 @@ export const reviewsService = {
         tx,
         existing.vendorId
       );
+      await reputationService.recomputeVendorReputationTx(tx, existing.vendorId);
       const updated = (await reviewsRepository.findById(existing.id, tx))!;
 
       return {
@@ -259,6 +262,7 @@ export const reviewsService = {
         tx,
         existing.vendorId
       );
+      await reputationService.recomputeVendorReputationTx(tx, existing.vendorId);
 
       await auditService.record(tx, {
         actorUserId: adminUserId,

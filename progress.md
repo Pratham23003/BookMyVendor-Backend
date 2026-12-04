@@ -179,6 +179,12 @@ All checks below were executed after the final code edits:
    - Enforced `COMPLETED`-booking-only eligibility, 1 review per booking, vendor row locking with transactional rating recalculation, public star histogram + PII exclusion, and `AuditLog` tracking on admin moderation.
    - Exposed `averageRating` and `reviewCount` on public discovery vendor listings and profiles (`src/modules/discovery/discovery.repository.ts`, `discovery.service.ts`).
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (43/43 passing across Phases 4–8.1).
-15. **Remaining Marketplace Phases (Pending — Next: Phase 8.2):**
-   - Phase 8.2: Reputation & Ranking.
-   - Later phases: Reports/disputes/appeals, notifications, dashboard APIs, and production hardening.
+15. **Phase 8.2 — Reputation & Ranking (Completed & Verified):**
+   - Branch: `feat/phase-8.2-reputation-ranking` (branched from `feat/phase-8.1-reviews`). Added `ReputationTier` (`NEW`, `BRONZE`, `SILVER`, `GOLD`, `TOP_RATED`), `Vendor.{reputationScore, reputationTier, reputationUpdatedAt}`, and `VendorReputationSnapshot` via migration `20261204135737_add_reputation_and_ranking`.
+   - Implemented `src/modules/reputation/` (`reputation.scoring.ts` with 45/30/15/10 weighted confidence-smoothed scoring + penalty deductions + tier qualification, plus `GET /api/v1/vendors/me/reputation`, `GET /api/v1/vendors/:slug/reputation`, `POST /api/v1/admin/reputation/vendors/:vendorId/recompute`, `POST /api/v1/admin/reputation/recompute-all`).
+   - Wired automatic transactional reputation recomputation into `reviewsService` (create/edit/moderate), `bookingsService` (completion / vendor cancellation), and `enforcementService` (ranking penalty issue/revoke).
+   - Upgraded `src/config/discovery.ts` and `src/modules/discovery/*` (`45/20/10/25` weights integrating `reputationScore`, `minRating` filter, `top_rated` / `most_reviewed` sorts, and public `reputationScore`/`reputationTier` fields).
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (47/47 passing across Phases 4–8.2).
+16. **Remaining Marketplace Phases (Pending — Next: Phase 8.3):**
+   - Phase 8.3: Reports, Disputes & Appeals.
+   - Later phases: Notifications, dashboard APIs, and production hardening.

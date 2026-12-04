@@ -61,7 +61,12 @@ export const discoveryService = {
       serviceFilter,
     });
 
-    const enriched = vendors.map((vendor) => {
+    const filteredVendors =
+      query.minRating !== undefined
+        ? vendors.filter((v) => v.averageRating >= query.minRating!)
+        : vendors;
+
+    const enriched = filteredVendors.map((vendor) => {
       const matchingServices = vendor.services.filter((service) =>
         doesServiceMatchFilter(service, serviceFilter)
       );
@@ -97,6 +102,7 @@ export const discoveryService = {
           services: vendor.services,
           portfolios: vendor.portfolios,
           activeRankingPenalty,
+          reputationScore: vendor.reputationScore,
         },
         keyword
       );
@@ -123,6 +129,8 @@ export const discoveryService = {
           portfolioCount: vendor.portfolios.length,
           averageRating: vendor.averageRating,
           reviewCount: vendor.reviewCount,
+          reputationScore: vendor.reputationScore,
+          reputationTier: vendor.reputationTier,
         },
         rankingScore: ranking.totalScore,
         createdAt: vendor.createdAt,
@@ -151,6 +159,22 @@ export const discoveryService = {
         case 'name_desc':
           return (
             b.item.businessName.localeCompare(a.item.businessName) ||
+            a.item.id.localeCompare(b.item.id)
+          );
+        case 'top_rated':
+          return (
+            b.item.averageRating - a.item.averageRating ||
+            b.item.reviewCount - a.item.reviewCount ||
+            b.item.reputationScore - a.item.reputationScore ||
+            a.item.businessName.localeCompare(b.item.businessName) ||
+            a.item.id.localeCompare(b.item.id)
+          );
+        case 'most_reviewed':
+          return (
+            b.item.reviewCount - a.item.reviewCount ||
+            b.item.averageRating - a.item.averageRating ||
+            b.item.reputationScore - a.item.reputationScore ||
+            a.item.businessName.localeCompare(b.item.businessName) ||
             a.item.id.localeCompare(b.item.id)
           );
         case 'newest': {
@@ -278,6 +302,8 @@ export const discoveryService = {
       verifiedAt: vendor.verifiedAt,
       averageRating: vendor.averageRating,
       reviewCount: vendor.reviewCount,
+      reputationScore: vendor.reputationScore,
+      reputationTier: vendor.reputationTier,
       startingPriceMinor,
       currency: vendor.services[0]?.currency ?? 'INR',
       categories: Array.from(categoryMap.values()),

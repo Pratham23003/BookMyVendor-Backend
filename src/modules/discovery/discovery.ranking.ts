@@ -23,12 +23,14 @@ export interface RankableVendorInput {
     };
   }>;
   activeRankingPenalty: number;
+  reputationScore?: number;
 }
 
 export interface VendorRankingBreakdown {
   searchRelevance: number;
   profileCompleteness: number;
   portfolioCompleteness: number;
+  reputationScore: number;
   activeRankingPenalty: number;
   totalScore: number;
 }
@@ -152,11 +154,14 @@ export function computeVendorRanking(
   const portfolioCompleteness = computePortfolioCompletenessScore(
     vendor.portfolios
   );
+  const reputationScore =
+    vendor.reputationScore !== undefined ? vendor.reputationScore : 50;
 
   const weightedScore =
     searchRelevance * DISCOVERY_RANKING_WEIGHTS.searchRelevance +
     profileCompleteness * DISCOVERY_RANKING_WEIGHTS.profileCompleteness +
-    portfolioCompleteness * DISCOVERY_RANKING_WEIGHTS.portfolioCompleteness;
+    portfolioCompleteness * DISCOVERY_RANKING_WEIGHTS.portfolioCompleteness +
+    reputationScore * DISCOVERY_RANKING_WEIGHTS.reputationScore;
 
   const totalScore =
     Math.round((weightedScore - vendor.activeRankingPenalty) * 100) / 100;
@@ -165,6 +170,7 @@ export function computeVendorRanking(
     searchRelevance,
     profileCompleteness,
     portfolioCompleteness,
+    reputationScore,
     activeRankingPenalty: vendor.activeRankingPenalty,
     totalScore,
   };

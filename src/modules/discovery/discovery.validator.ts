@@ -15,6 +15,8 @@ function parseStringList(value: unknown): string[] | undefined {
 
 export const vendorSortOptions = [
   'recommended',
+  'top_rated',
+  'most_reviewed',
   'price_asc',
   'price_desc',
   'name_asc',
@@ -37,6 +39,7 @@ export const discoverVendorsQuerySchema = z
     state: z.string().trim().min(1).max(100).optional(),
     minPrice: z.coerce.number().int().nonnegative().optional(),
     maxPrice: z.coerce.number().int().nonnegative().optional(),
+    minRating: z.coerce.number().min(1).max(5).optional(),
     sort: z.enum(vendorSortOptions).default('recommended'),
     page: z.coerce
       .number()
