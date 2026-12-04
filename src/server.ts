@@ -50,4 +50,18 @@ process.on('SIGTERM', () => {
   void shutdown('SIGTERM');
 });
 
+process.on('unhandledRejection', (reason) => {
+  logger.error('Unhandled promise rejection', {
+    reason: reason instanceof Error ? reason.message : String(reason),
+  });
+});
+
+process.on('uncaughtException', (err) => {
+  logger.error('Uncaught exception; shutting down', {
+    error: err.message,
+    stack: err.stack,
+  });
+  void shutdown('uncaughtException');
+});
+
 startServer();

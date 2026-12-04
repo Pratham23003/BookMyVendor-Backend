@@ -97,7 +97,7 @@ const swaggerOptions: swaggerJsdoc.Options = {
       },
       {
         name: 'Dashboards',
-        description: 'Role-gated consumer, vendor, and admin dashboard aggregations',
+        description: 'Role-scoped Consumer, Vendor, and Admin operational, funnel, and financial overview APIs',
       },
       {
         name: 'Services',

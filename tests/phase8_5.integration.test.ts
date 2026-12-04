@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import http from 'node:http';
+import type http from 'node:http';
 import { after, before, describe, it } from 'node:test';
 import { app } from '../src/app.js';
 import { prisma } from '../src/config/database.js';
 import {
+  BookingStatus,
+  CancellationPolicyType,
+  PaymentPurpose,
+  PaymentTransactionStatus,
   Role,
   VendorOperationalStatus,
   VendorVerificationStatus,
@@ -16,10 +20,15 @@ let server: http.Server;
 let baseUrl = '';
 
 const createdUserIds: string[] = [];
+const createdCategoryIds: string[] = [];
+const createdEnquiryIds: string[] = [];
+
+let vendorId = '';
+let serviceId = '';
+let consumerUserId = '';
 let consumerCookie = '';
 let vendorCookie = '';
 let adminCookie = '';
-let vendorId = '';
 
 async function signupAndLogin(
   label: string,
@@ -63,128 +72,360 @@ async function signupAndLogin(
     body: JSON.stringify({ email, password }),
   });
   assert.equal(loginRes.status, 200);
-  const cookie = loginRes.headers
-    .getSetCookie()
-    .map((c) => c.split(';')[0])
-    .join('; ');
-  return { userId, cookie };
+
+  const rawSetCookie = loginRes.headers.get('set-cookie') ?? '';
+  const sessionCookie = rawSetCookie
+    .split(',')
+    .map((c) => c.split(';')[0].trim())
+    .find((c) => c.startsWith('better-auth.session_token='));
+  assert.ok(sessionCookie);
+
+  return { userId, cookie: sessionCookie };
 }
 
 describe('Phase 8.5 — Dashboard APIs Integration Tests', () => {
   before(async () => {
-    server = http.createServer(app);
-    await new Promise<void>((resolve) => {
-      server.listen(0, () => {
-        const addr = server.address();
-        if (addr && typeof addr === 'object') {
-          baseUrl = `http://127.0.0.1:${addr.port}`;
-        }
-        resolve();
-      });
-    });
+    server = app.listen(0);
+    await new Promise<void>((resolve) => server.once('listening', resolve));
+    const addr = server.address();
+    if (!addr || typeof addr === 'string') {
+      throw new Error('Failed to bind ephemeral port');
+    }
+    baseUrl = `http://127.0.0.1:${addr.port}`;
 
     const consumer = await signupAndLogin('consumer');
-    consumerCookie = consumer.cookie;
+    const vendorOwner = await signupAndLogin('vendor', [Role.VENDOR]);
+    const admin = await signupAndLogin('admin', [Role.ADMIN]);
 
-    const vendorUser = await signupAndLogin('vendor', [Role.VENDOR]);
-    vendorCookie = vendorUser.cookie;
+    consumerUserId = consumer.userId;
+    consumerCookie = consumer.cookie;
+    vendorCookie = vendorOwner.cookie;
+    adminCookie = admin.cookie;
+
+    const category = await prisma.category.create({
+      data: {
+        name: `Lighting ${runId}`,
+        slug: `lighting-${runId}`,
+        isActive: true,
+      },
+    });
+    createdCategoryIds.push(category.id);
 
     const vendor = await prisma.vendor.create({
       data: {
-        ownerId: vendorUser.userId,
-        businessName: `Dash Studio ${runId}`,
-        slug: `dash-studio-${runId}`,
-        description: 'Dashboard integration test studio.',
-        contactEmail: `${runId}_studio@example.test`,
-        phoneNumber: '+91 9876543210',
-        addressLine: '101 Mall Road',
-        city: 'Ludhiana',
-        state: 'Punjab',
-        postalCode: '141001',
+        ownerId: vendorOwner.userId,
+        businessName: `Lumiere ${runId}`,
+        slug: `lumiere-${runId}`,
+        description: 'Architectural wedding & stage lighting design.',
+        contactEmail: `lumiere_${runId}@example.test`,
+        phoneNumber: '+919999901201',
+        addressLine: '303 Spark Avenue',
+        city: 'Bengaluru',
+        state: 'Karnataka',
+        postalCode: '560001',
         verificationStatus: VendorVerificationStatus.VERIFIED,
-        operationalStatus: VendorOperationalStatus.ACTIVE,
+        verifiedAt: new Date(),
         isPublished: true,
-        phoneVerified: true,
+        operationalStatus: VendorOperationalStatus.ACTIVE,
+        services: {
+          create: [
+            {
+              categoryId: category.id,
+              name: 'Ambient Venue Lighting',
+              description: 'Full DMX indoor and garden lighting',
+              startingPriceMinor: 250_000,
+              isActive: true,
+            },
+          ],
+        },
       },
+      include: { services: true },
     });
     vendorId = vendor.id;
-
-    const admin = await signupAndLogin('admin', [Role.ADMIN]);
-    adminCookie = admin.cookie;
+    serviceId = vendor.services[0]!.id;
   });
 
   after(async () => {
-    if (createdUserIds.length > 0) {
-      await prisma.user.deleteMany({
-        where: { id: { in: createdUserIds } },
-      });
-    }
-    if (server?.listening) {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+    try {
+      if (createdEnquiryIds.length > 0) {
+        await prisma.review.deleteMany({
+          where: { booking: { enquiryId: { in: createdEnquiryIds } } },
+        });
+        await prisma.vendorEarning.deleteMany({
+          where: { booking: { enquiryId: { in: createdEnquiryIds } } },
+        });
+        await prisma.payment.deleteMany({
+          where: { booking: { enquiryId: { in: createdEnquiryIds } } },
+        });
+        await prisma.bookingStatusHistory.deleteMany({
+          where: { booking: { enquiryId: { in: createdEnquiryIds } } },
+        });
+        await prisma.cancellation.deleteMany({
+          where: { booking: { enquiryId: { in: createdEnquiryIds } } },
+        });
+        await prisma.booking.deleteMany({
+          where: { enquiryId: { in: createdEnquiryIds } },
+        });
+        await prisma.quotation.deleteMany({
+          where: { enquiryId: { in: createdEnquiryIds } },
+        });
+        await prisma.conversation.deleteMany({
+          where: { enquiryId: { in: createdEnquiryIds } },
+        });
+        await prisma.enquiry.deleteMany({
+          where: { id: { in: createdEnquiryIds } },
+        });
+      }
+
+      if (createdUserIds.length > 0) {
+        await prisma.savedVendor.deleteMany({
+          where: { userId: { in: createdUserIds } },
+        });
+        await prisma.user.deleteMany({
+          where: { id: { in: createdUserIds } },
+        });
+      }
+
+      if (createdCategoryIds.length > 0) {
+        await prisma.category.deleteMany({
+          where: { id: { in: createdCategoryIds } },
+        });
+      }
+    } finally {
+      if (server) {
+        server.closeAllConnections?.();
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
     }
   });
 
-  it('enforces authentication and role-based access on dashboard endpoints', async () => {
-    assert.equal((await fetch(`${baseUrl}/api/v1/dashboards/consumer`)).status, 401);
+  it('enforces RBAC on dashboards and aggregates consumer, vendor, and admin metrics accurately', async () => {
+    // 1. RBAC checks
     assert.equal(
-      (await fetch(`${baseUrl}/api/v1/dashboards/vendor`, { headers: { Cookie: consumerCookie } })).status,
+      (await fetch(`${baseUrl}/api/v1/dashboards/consumer`)).status,
+      401
+    );
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/v1/dashboards/vendor`, {
+          headers: { Cookie: consumerCookie },
+        })
+      ).status,
       403
     );
     assert.equal(
-      (await fetch(`${baseUrl}/api/v1/dashboards/admin`, { headers: { Cookie: consumerCookie } })).status,
+      (
+        await fetch(`${baseUrl}/api/v1/admin/dashboard`, {
+          headers: { Cookie: vendorCookie },
+        })
+      ).status,
       403
     );
-    assert.equal(
-      (await fetch(`${baseUrl}/api/v1/dashboards/admin`, { headers: { Cookie: vendorCookie } })).status,
-      403
-    );
-  });
 
-  it('returns accurate consumer, vendor, and admin dashboard aggregations', async () => {
-    const cRes = await fetch(`${baseUrl}/api/v1/dashboards/consumer`, {
-      headers: { Cookie: consumerCookie },
+    // 2. Seed real lifecycle state
+    const saveRes = await fetch(
+      `${baseUrl}/api/v1/users/me/saved-vendors/${vendorId}`,
+      {
+        method: 'POST',
+        headers: { Cookie: consumerCookie },
+      }
+    );
+    assert.equal(saveRes.status, 201);
+
+    const enqRes = await fetch(`${baseUrl}/api/v1/enquiries`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: consumerCookie },
+      body: JSON.stringify({
+        vendorId,
+        serviceId,
+        eventType: 'Engagement',
+        eventStartAt: new Date(
+          Date.now() + 10 * 24 * 60 * 60 * 1000
+        ).toISOString(),
+        eventLocation: 'Glass House',
+        eventCity: 'Bengaluru',
+        eventState: 'Karnataka',
+        budgetMinor: 300_000,
+        requirements: 'Warm ambient architectural lighting.',
+      }),
     });
-    assert.equal(cRes.status, 200);
-    const cBody = (await cRes.json()) as {
-      data: {
-        counts: { activeEnquiries: number; savedVendorsCount: number };
-        paymentObligations: { totalAwaitingAdvanceMinor: number };
-        recent: { upcomingBookings: unknown[] };
-      };
-    };
-    assert.equal(typeof cBody.data.counts.activeEnquiries, 'number');
-    assert.equal(typeof cBody.data.paymentObligations.totalAwaitingAdvanceMinor, 'number');
-    assert.ok(Array.isArray(cBody.data.recent.upcomingBookings));
+    assert.equal(enqRes.status, 201);
+    const enquiryId = ((await enqRes.json()) as { data: { id: string } }).data
+      .id;
+    createdEnquiryIds.push(enquiryId);
 
-    const vRes = await fetch(`${baseUrl}/api/v1/dashboards/vendor`, {
+    const qRes = await fetch(
+      `${baseUrl}/api/v1/enquiries/${enquiryId}/quotations`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: vendorCookie },
+        body: JSON.stringify({
+          title: 'Ambient Lighting Package',
+          serviceRequirements: 'DMX lighting setup.',
+          requiredAdvanceMinor: 50_000,
+          cancellationPolicy: CancellationPolicyType.FLEXIBLE,
+          items: [
+            { title: 'DMX Lights', quantity: 1, unitPriceMinor: 250_000 },
+          ],
+        }),
+      }
+    );
+    assert.equal(qRes.status, 201);
+    const quotationId = ((await qRes.json()) as { data: { id: string } }).data.id;
+
+    await fetch(`${baseUrl}/api/v1/quotations/${quotationId}/send`, {
+      method: 'POST',
       headers: { Cookie: vendorCookie },
     });
-    assert.equal(vRes.status, 200);
-    const vBody = (await vRes.json()) as {
-      data: {
-        profile: { id: string; completenessPercent: number };
-        earningsSummary: { netAmountMinor: number };
-        restrictions: { totalRankingPenalty: number };
-      };
-    };
-    assert.equal(vBody.data.profile.id, vendorId);
-    assert.ok(vBody.data.profile.completenessPercent >= 25);
-    assert.equal(typeof vBody.data.earningsSummary.netAmountMinor, 'number');
-    assert.equal(vBody.data.restrictions.totalRankingPenalty, 0);
 
-    const aRes = await fetch(`${baseUrl}/api/v1/dashboards/admin`, {
-      headers: { Cookie: adminCookie },
-    });
-    assert.equal(aRes.status, 200);
-    const aBody = (await aRes.json()) as {
+    const acceptRes = await fetch(
+      `${baseUrl}/api/v1/quotations/${quotationId}/accept`,
+      { method: 'POST', headers: { Cookie: consumerCookie } }
+    );
+    const bookingId = (
+      (await acceptRes.json()) as { data: { booking: { id: string } } }
+    ).data.booking.id;
+
+    await prisma.booking.update({
+      where: { id: bookingId },
       data: {
-        users: { total: number };
-        vendors: { total: number; published: number };
-        verificationStorageUsage: { globalLimitBytes: number };
-      };
+        status: BookingStatus.IN_PROGRESS,
+        deliveredAt: new Date(),
+        paidAmountMinor: 250_000,
+        remainingBalanceMinor: 0,
+      },
+    });
+    await prisma.payment.create({
+      data: {
+        bookingId,
+        consumerId: consumerUserId,
+        vendorId,
+        purpose: PaymentPurpose.ADVANCE,
+        provider: 'dev-test',
+        idempotencyKey: `dash-pay-${runId}`,
+        amountMinor: 250_000,
+        status: PaymentTransactionStatus.SUCCEEDED,
+        succeededAt: new Date(),
+      },
+    });
+
+    const completeRes = await fetch(
+      `${baseUrl}/api/v1/bookings/${bookingId}/confirm-completion`,
+      { method: 'POST', headers: { Cookie: consumerCookie } }
+    );
+    assert.equal(completeRes.status, 200);
+
+    const revRes = await fetch(
+      `${baseUrl}/api/v1/bookings/${bookingId}/reviews`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: consumerCookie },
+        body: JSON.stringify({
+          rating: 5,
+          comment: 'Sublime lighting ambiance for our event.',
+        }),
+      }
+    );
+    assert.equal(revRes.status, 201);
+
+    // 3. Query Consumer Dashboard
+    const cDashRes = await fetch(
+      `${baseUrl}/api/v1/dashboards/consumer?periodDays=30`,
+      { headers: { Cookie: consumerCookie } }
+    );
+    assert.equal(cDashRes.status, 200);
+    const cDash = (
+      (await cDashRes.json()) as {
+        data: {
+          enquiries: { total: number };
+          bookings: { COMPLETED: number; periodBookingsCount: number };
+          payments: { totalPaidMinor: number; netSpentMinor: number };
+          savedVendorsCount: number;
+          reviewsSubmittedCount: number;
+          recentBookings: Array<{ id: string }>;
+        };
+      }
+    ).data;
+    assert.equal(cDash.enquiries.total, 1);
+    assert.equal(cDash.bookings.COMPLETED, 1);
+    assert.equal(cDash.bookings.periodBookingsCount, 1);
+    assert.equal(cDash.payments.totalPaidMinor, 250_000);
+    assert.equal(cDash.payments.netSpentMinor, 250_000);
+    assert.equal(cDash.savedVendorsCount, 1);
+    assert.equal(cDash.reviewsSubmittedCount, 1);
+    assert.equal(cDash.recentBookings.length, 1);
+
+    // 4. Query Vendor Dashboard
+    const vDashRes = await fetch(
+      `${baseUrl}/api/v1/dashboards/vendor?periodDays=30`,
+      { headers: { Cookie: vendorCookie } }
+    );
+    assert.equal(vDashRes.status, 200);
+    const vDash = (
+      (await vDashRes.json()) as {
+        data: {
+          profile: {
+            id: string;
+            averageRating: number;
+            reviewCount: number;
+            activeServicesCount: number;
+          };
+          bookings: { COMPLETED: number; periodCompletedBookingsCount: number };
+          earnings: {
+            availableNetMinor: number;
+            totalCommissionMinor: number;
+            periodNetEarnedMinor: number;
+          };
+          unreadNotificationsCount: number;
+        };
+      }
+    ).data;
+    assert.equal(vDash.profile.id, vendorId);
+    assert.equal(vDash.profile.averageRating, 5);
+    assert.equal(vDash.profile.reviewCount, 1);
+    assert.equal(vDash.profile.activeServicesCount, 1);
+    assert.equal(vDash.bookings.COMPLETED, 1);
+    assert.equal(vDash.bookings.periodCompletedBookingsCount, 1);
+    assert.equal(vDash.earnings.availableNetMinor, 225_000);
+    assert.equal(vDash.earnings.totalCommissionMinor, 25_000);
+    assert.equal(vDash.earnings.periodNetEarnedMinor, 225_000);
+    assert.ok(vDash.unreadNotificationsCount >= 1);
+
+    // 5. Query Admin Dashboard
+    const aDashRes = await fetch(
+      `${baseUrl}/api/v1/admin/dashboard?periodDays=30`,
+      { headers: { Cookie: adminCookie } }
+    );
+    assert.equal(aDashRes.status, 200);
+    const aDash = (
+      (await aDashRes.json()) as {
+        data: {
+          users: { total: number; periodNewUsers: number };
+          vendors: { totalVendors: number; verifiedVendors: number };
+          marketplaceFunnel: { totalEnquiries: number; totalQuotations: number };
+          financials: {
+            gmvPaidMinor: number;
+            platformCommissionEarnedMinor: number;
+            availableToSettleMinor: number;
+          };
+        };
+      }
+    ).data;
+    assert.ok(aDash.users.total >= 3);
+    assert.ok(aDash.users.periodNewUsers >= 3);
+    assert.ok(aDash.vendors.verifiedVendors >= 1);
+    assert.ok(aDash.marketplaceFunnel.totalEnquiries >= 1);
+    assert.ok(aDash.financials.gmvPaidMinor >= 250_000);
+    assert.ok(aDash.financials.platformCommissionEarnedMinor >= 25_000);
+    assert.ok(aDash.financials.availableToSettleMinor >= 225_000);
+
+    const swaggerRes = await fetch(`${baseUrl}/api-docs.json`);
+    assert.equal(swaggerRes.status, 200);
+    const swagger = (await swaggerRes.json()) as {
+      paths: Record<string, unknown>;
     };
-    assert.ok(aBody.data.users.total >= 3);
-    assert.ok(aBody.data.vendors.total >= 1);
-    assert.ok(aBody.data.verificationStorageUsage.globalLimitBytes > 0);
+    assert.ok(swagger.paths['/dashboards/consumer']);
+    assert.ok(swagger.paths['/dashboards/vendor']);
+    assert.ok(swagger.paths['/admin/dashboard']);
   });
 });

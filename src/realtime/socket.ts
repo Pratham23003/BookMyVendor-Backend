@@ -134,9 +134,20 @@ export function initSocketServer(httpServer: HttpServer): SocketIOServer {
 
     async function assertActiveSession(): Promise<AuthenticatedContext> {
       if (authContext!.session.expiresAt.getTime() <= Date.now()) {
+        socket.disconnect(true);
         throw ApiError.unauthorized('Session expired');
       }
-      return authenticateNodeHeaders(socket.handshake.headers);
+      try {
+        return await authenticateNodeHeaders(socket.handshake.headers);
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          (error.statusCode === 401 || error.statusCode === 403)
+        ) {
+          socket.disconnect(true);
+        }
+        throw error;
+      }
     }
 
     socket.on('conversation:join', async (rawPayload, ack) => {

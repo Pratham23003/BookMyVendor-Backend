@@ -1,7 +1,7 @@
 # BookMyVendor Backend — Phase & Task Tracker
 
-**Current Branch:** `feat/phase-8.4-notifications` (branched from `feat/phase-8.3-disputes-reports-appeals`)  
-**Latest Applied Migration:** `20261204141510_add_notifications`
+**Current Branch:** `feat/phase-9-hardening-e2e` (branched from `feat/phase-8.5-dashboards`)  
+**Latest Applied Migration:** `20261204141510_add_notifications` (all marketplace phases complete!)
 
 Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLOCKED`
 
@@ -162,6 +162,24 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 - **Known Blockers:** None
 - **Relevant Files:** `prisma/schema.prisma`, `src/realtime/socket.ts`, `src/utils/email.ts`, `src/modules/notifications/*`, `src/modules/enquiries/enquiries.service.ts`, `src/modules/bookings/bookings.service.ts`, `src/modules/settlements/settlements.service.ts`, `src/modules/reviews/reviews.service.ts`, `src/modules/disputes/disputes.service.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/notifications.unit.test.ts`, `tests/phase8_4.integration.test.ts`
 
+### Phase 8.5 — Dashboard APIs (Consumer, Vendor, Admin)
+- **Objective:** Role-scoped aggregated overview and period-window analytics endpoints for Consumers (`GET /api/v1/dashboards/consumer`), Vendors (`GET /api/v1/dashboards/vendor`), and Admins (`GET /api/v1/admin/dashboard`) covering marketplace funnel, bookings, spend/earnings/commission financials, reputation/ratings, and moderation/support queues.
+- **Dependencies:** Phase 4–8.4
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 55/55 passing across Phases 4–8.5)
+- **Migration Status:** N/A (read/aggregation layer over Phases 1–8.4 schema)
+- **Known Blockers:** None
+- **Relevant Files:** `src/modules/dashboards/*`, `src/routes/index.ts`, `src/config/swagger.ts`, `tests/dashboards.unit.test.ts`, `tests/phase8_5.integration.test.ts`
+
+### Phase 9 — Security Hardening, E2E & Production Readiness
+- **Objective:** Correlation `X-Request-Id` tracing, hardened Helmet/CORS/proxy config, auth & API brute-force rate limiters, production `ENABLE_API_DOCS` & `PAYMENT_WEBHOOK_SECRET` gating, Prisma/unhandled-error sanitization, process crash safety in `src/server.ts`, and comprehensive full-lifecycle E2E + security test suites.
+- **Dependencies:** Phase 4–8.5
+- **Implementation Status:** `VERIFIED`
+- **Testing Status:** `VERIFIED` (`npm run test` — 59/59 passing across 28 suites covering Phases 4–9)
+- **Migration Status:** N/A
+- **Known Blockers:** Owner-approved production credentials/infrastructure listed below (`Decisions Requiring Owner Approval`)
+- **Relevant Files:** `src/app.ts`, `src/server.ts`, `src/config/env.ts`, `.env.example`, `src/types/express.d.ts`, `src/middlewares/request-id.middleware.ts`, `src/middlewares/rate-limit.middleware.ts`, `src/middlewares/request-logger.middleware.ts`, `src/middlewares/error.middleware.ts`, `tests/security.unit.test.ts`, `tests/phase9.e2e.test.ts`
+
 ---
 
 ### Phase 8.5 — Dashboard APIs (Consumer, Vendor, Admin)
@@ -186,7 +204,7 @@ Status values: `NOT_STARTED` | `IN_PROGRESS` | `IMPLEMENTED` | `VERIFIED` | `BLO
 
 ## Remaining Phases
 
-All planned V1 backend development phases (Phases 1 through 9) are `VERIFIED` for development/staging. Production deployment remains gated on the owner decisions and live integrations in `docs/ProductionReadiness.md`.
+All planned implementation phases (Phases 1–9) are **COMPLETE & VERIFIED**. Remaining work is limited to wiring external production credentials & vendor integrations upon owner decision below.
 
 ---
 

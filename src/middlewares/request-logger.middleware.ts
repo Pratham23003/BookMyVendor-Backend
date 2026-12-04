@@ -11,6 +11,7 @@ export function requestLoggerMiddleware(
   res.on('finish', () => {
     const durationMs = Number(process.hrtime.bigint() - startTime) / 1_000_000;
     logger.http(`${req.method} ${req.originalUrl} ${res.statusCode}`, {
+      requestId: req.requestId,
       method: req.method,
       path: req.originalUrl,
       statusCode: res.statusCode,

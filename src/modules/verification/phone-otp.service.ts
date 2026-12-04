@@ -141,10 +141,13 @@ export const phoneOtpService = {
 
     const verifiedAt = new Date();
     const updatedVendor = await prisma.$transaction(async (tx) => {
-      await tx.vendorPhoneOtp.update({
-        where: { id: activeOtp.id },
+      const consumed = await tx.vendorPhoneOtp.updateMany({
+        where: { id: activeOtp.id, consumedAt: null },
         data: { consumedAt: verifiedAt },
       });
+      if (consumed.count !== 1) {
+        throw ApiError.conflict('OTP has already been consumed');
+      }
 
       return tx.vendor.update({
         where: { id: vendor.id },

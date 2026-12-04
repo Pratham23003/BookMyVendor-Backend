@@ -198,6 +198,33 @@ All checks below were executed after the final code edits:
    - Implemented `src/modules/notifications/` (`GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `POST /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all`, `GET/PUT /api/v1/notifications/preferences`, `POST /api/v1/admin/notifications/broadcast`) with per-category channel opt-out enforcement and `AuditLog`.
    - Wired non-fatal notification dispatchers across `enquiriesService`, `bookingsService`, `settlementsService`, `reviewsService`, and `disputesService`.
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (53/53 passing across Phases 4–8.4 including live Socket.IO notification push tests).
-18. **Remaining Marketplace Phases (Pending — Next: Phase 8.5):**
-   - Phase 8.5: Dashboard APIs (Consumer, Vendor, Admin).
-   - Final phase: Security Hardening, E2E & Production Readiness (`Phase 9`).
+18. **Phase 8.5 — Dashboard APIs (Consumer, Vendor, Admin) (Completed & Verified):**
+   - Branch: `feat/phase-8.5-dashboards` (branched from `feat/phase-8.4-notifications`; read/aggregation layer requiring no schema migration).
+   - Implemented `src/modules/dashboards/` exposing `GET /api/v1/dashboards/consumer`, `GET /api/v1/dashboards/vendor`, and `GET /api/v1/admin/dashboard` with configurable `periodDays` (1–365), strict RBAC enforcement (`requireAuth`, `Role.VENDOR`, `Role.ADMIN`), parallelized Prisma aggregations covering funnel metrics, booking statuses, spend/earnings/commission GMV financials, reputation/ratings, saved vendors, unread notifications, and Trust & Safety moderation queues.
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (55/55 passing across Phases 4–8.5).
+19. **Phase 9 — Security Hardening, E2E & Production Readiness (Completed & Verified):**
+   - Branch: `feat/phase-9-hardening-e2e` (branched from `feat/phase-8.5-dashboards`).
+   - Added `src/middlewares/request-id.middleware.ts` (`X-Request-Id` validation/generation + `req.requestId`), `src/middlewares/rate-limit.middleware.ts` (`authRateLimiter` + `apiRateLimiter` using `express-rate-limit`), and updated `src/middlewares/request-logger.middleware.ts` + `src/middlewares/error.middleware.ts` (`mapErrorToHttp` sanitizing Prisma `P2002`/`P2025` and hiding internal `500` details in production).
+   - Hardened `src/config/env.ts` & `.env.example` (`ENABLE_API_DOCS` production gate, `TRUST_PROXY_HOPS`, required `PAYMENT_WEBHOOK_SECRET` in production when enabled), `src/app.ts` (`trust proxy`, explicit `x-powered-by` disabled, Helmet `cross-origin` policy, gated Swagger), and `src/server.ts` (`unhandledRejection` / `uncaughtException` safe handlers).
+   - Added `tests/security.unit.test.ts` (3 security unit tests) and `tests/phase9.e2e.test.ts` (full end-to-end marketplace journey from vendor onboard -> discovery -> enquiry -> Socket.IO messaging -> quotation -> booking -> advance/balance webhooks -> delivery/completion -> review -> payout settlement webhook -> dashboards).
+   - **Verified after final edits:** `prisma validate` (valid), `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (**59/59 passing across 28 suites** covering Phases 4–9).
+20. **All Phases 1–9 Completed:**
+   - All planned backend phases are implemented, tested, and merged (`PR #1` through `PR #14`, `main` at `31175ae` with `59/59` tests passing across `28` suites).
+   - Gmail SMTP (`160860031@ggi.ac.in`) configured and verified in `.env`; `SakshamHandoff.md` cleaned up from backend repo.
+21. **Frontend Repository Split & Initial Integration (Completed & Verified):**
+   - Extracted PR #15 `frontend/` into separate repository `BookMyVendor-Frontend` (`Pratham23003/BookMyVendor-Frontend`, `main` at `2e8aaf0`).
+   - Added `.env.example` (`VITE_API_BASE_URL=http://localhost:5000`), `src/lib/api-client.ts` (`credentials: "include"`, `ApiClientError`, `/api/v1` envelope unwrapping), `src/lib/auth-api.ts`, `src/hooks/use-auth.ts`, and `src/lib/marketplace-api.ts`.
+   - Wired `auth-form.tsx` (login/signup), `shared.tsx` (`SiteHeader` session state & sign-out), `explore.tsx` (`/api/v1/categories` & `/api/v1/vendors`), `vendors.$vendorId.tsx` (`/api/v1/vendors/:slug`), and `vendor.dashboard.tsx` (`/api/v1/vendors/me`, `/api/v1/vendors/onboard`, `PATCH /api/v1/vendors/me`).
+   - Updated backend `.env` `CORS_ORIGIN` to `http://localhost:5173,http://localhost:3000`.
+   - **Verified:** `BookMyVendor-Frontend` `vitest run` (**1/1 passing**) and `vite build` (client + SSR/Nitro builds succeeded with 0 errors).
+22. **Phase 10.1 — Comprehensive Backend Audit, QA & Hardening (`fix/phase-10-backend-audit`):**
+   - Conducted full-stack audit across 46 Prisma models, 28 enums, 16 migrations, auth/RBAC, verification encryption, bookings, payments, refunds, settlements, Socket.IO, discovery, reviews/reputation, disputes, notifications, dashboards, and API contracts.
+   - **Fixed confirmed defects:**
+     - `AUD-01`: Late/post-expiry `payment.succeeded` now increments `booking.paidAmountMinor` & updates `paymentStatus` so subsequent refunds succeed cleanly.
+     - `AUD-02`: Moved `paymentWebhookEvent.create` inside `prisma.$transaction` so failed/unmatched webhook deliveries do not poison retries.
+     - `AUD-03`: Blocked manual `completeSettlement` / `failSettlement` overrides in `NODE_ENV=production` (must come from verified provider webhooks).
+     - `AUD-04`: Added `FOR UPDATE` row lock on `dispute` in `resolveAdminDispute`.
+     - `AUD-05`: Added atomic conditional `consumedAt: null` update in `verifyPhoneOtp` to prevent concurrent OTP replay.
+     - `AUD-06`: Socket.IO `assertActiveSession()` now calls `socket.disconnect(true)` on `401`/`403` failures.
+     - `AUD-07`: Added `take: 500` recipient cap on `targetRole` admin notification broadcasts.
+   - Added `docs/audit/*` (8 audit deliverables) and `tests/phase10.audit-regressions.test.ts`.
