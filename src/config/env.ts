@@ -93,7 +93,7 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((val) => val === 'true'),
-  SMS_PROVIDER: z.enum(['dev-file', 'disabled']).default('dev-file'),
+  SMS_PROVIDER: z.enum(['dev-file', 'email-fallback', 'disabled']).default('dev-file'),
   MALWARE_SCANNER_MODE: z
     .enum(['synthetic-dev', 'disabled'])
     .default('synthetic-dev'),
