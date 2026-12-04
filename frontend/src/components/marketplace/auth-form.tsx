@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import authCoupleHero from "@/assets/auth-couple-hero.jpg";
 import { refreshSession } from "@/hooks/use-session";
-import { onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
+import { getSession, onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
 import {
   Select,
   SelectContent,
@@ -99,7 +99,10 @@ export function AuthExperience({
         /* Ignore pending onboard errors */
       }
       await refreshSession();
-      void navigate({ to: isVendorLogin ? "/vendor/dashboard" : "/" });
+      const session = await getSession();
+      void navigate({
+        to: isVendorLogin || session.roles?.includes("VENDOR") ? "/vendor/dashboard" : "/",
+      });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Authentication failed. Please try again.");
     } finally {
