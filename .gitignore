@@ -22,3 +22,6 @@ src/generated/prisma/
 # OS & editor files
 .DS_Store
 Thumbs.db
+
+#SakshamHandoffPrompt
+SakshamHandoff.md
