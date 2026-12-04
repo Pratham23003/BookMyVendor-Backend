@@ -77,7 +77,11 @@ export function AuthExperience({
         }
 
         if (!res.token) {
-          setNotice("Account created! Please check your email and click the verification link, then sign in.");
+          if (res.user?.emailVerified) {
+            setNotice("An account with this email already exists. Please sign in (or use Continue with Google).");
+          } else {
+            setNotice("Account created! Please check your email and click the verification link, then sign in.");
+          }
           return;
         }
         await navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/explore" });
