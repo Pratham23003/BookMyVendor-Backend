@@ -80,7 +80,7 @@ export function DashboardFrame({
           <Button variant="ghost" size="icon" aria-label="Notifications"><Bell className="size-4" /></Button>
           <div className="group relative">
             <Link
-              to="/vendor/profile"
+              to={role === "vendor" ? "/vendor/profile" : "/profile"}
               title={`${accountName} — Profile management`}
               aria-label={`Signed in as ${accountName} — open profile management`}
               className="flex size-9 items-center justify-center rounded-full border border-border bg-secondary text-sm font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"

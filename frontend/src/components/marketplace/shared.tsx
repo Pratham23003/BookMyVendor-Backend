@@ -120,7 +120,7 @@ export function SiteHeader() {
               </Button>
               <div className="group relative">
                 <Link
-                  to="/vendor/profile"
+                  to={user.role === "VENDOR" ? "/vendor/profile" : "/profile"}
                   title={user.name}
                   aria-label={`Signed in as ${user.name}`}
                   className="flex size-9 items-center justify-center rounded-full border border-border bg-secondary text-sm font-semibold text-secondary-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
