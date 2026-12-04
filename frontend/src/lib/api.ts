@@ -87,9 +87,11 @@ export async function signUpEmail(payload: {
   email: string;
   password: string;
 }) {
+  const callbackURL =
+    typeof window !== "undefined" ? `${window.location.origin}/login` : "http://localhost:8080/login";
   return apiFetch<{ user: AuthUser }>("/api/auth/sign-up/email", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, callbackURL }),
   });
 }
 
@@ -115,14 +117,26 @@ export async function signOut() {
 
 export async function onboardVendor(payload: {
   businessName: string;
+  description?: string;
+  contactEmail?: string;
+  phoneNumber?: string;
+  addressLine?: string;
   city: string;
+  state?: string;
+  postalCode?: string;
   gstin?: string;
 }) {
   return apiFetch("/api/v1/vendors/onboard", {
     method: "POST",
     body: JSON.stringify({
       businessName: payload.businessName,
+      description: payload.description || `${payload.businessName} event services`,
+      contactEmail: payload.contactEmail || "vendor@bookmyvendor.local",
+      phoneNumber: payload.phoneNumber || "9999999999",
+      addressLine: payload.addressLine || "Main Street",
       city: payload.city,
+      state: payload.state || "Maharashtra",
+      postalCode: payload.postalCode || "400001",
       ...(payload.gstin ? { gstin: payload.gstin } : {}),
     }),
   });

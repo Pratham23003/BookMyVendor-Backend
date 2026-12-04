@@ -59,23 +59,47 @@ export function AuthExperience({
         if (role === "vendor") {
           const businessName = String(formData.get("businessName") ?? "").trim() || name;
           const city = String(formData.get("city") ?? "").trim() || "Mumbai";
+          const phoneNumber = String(formData.get("phone") ?? "").trim() || "9999999999";
           const gstin = String(formData.get("gstin") ?? "").trim() || undefined;
-          await onboardVendor({ businessName, city, ...(gstin ? { gstin } : {}) });
+          try {
+            localStorage.setItem(
+              "bookmyvendor-pending-vendor-onboard",
+              JSON.stringify({
+                businessName,
+                contactEmail: email,
+                phoneNumber,
+                city,
+                ...(gstin ? { gstin } : {}),
+              }),
+            );
+          } catch {
+            /* Ignore storage errors */
+          }
         }
         const msg =
-          "Sign up successful! Please verify your email inbox. Redirecting in a few seconds...";
+          "Sign up successful! Please verify your email inbox, then sign in.";
         toast.success(msg, { duration: 4500 });
         setNotice(msg);
         window.setTimeout(() => {
-          void refreshSession().finally(() => {
-            void navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/" });
-          });
+          void navigate({ to: "/login" });
         }, 4500);
         return;
       }
       await signInEmail({ email, password });
+      let isVendorLogin = false;
+      try {
+        const pending = localStorage.getItem("bookmyvendor-pending-vendor-onboard");
+        if (pending) {
+          const payload = JSON.parse(pending) as { businessName: string; city: string; gstin?: string };
+          await onboardVendor(payload);
+          localStorage.removeItem("bookmyvendor-pending-vendor-onboard");
+          isVendorLogin = true;
+        }
+      } catch {
+        /* Ignore pending onboard errors */
+      }
       await refreshSession();
-      void navigate({ to: role === "vendor" ? "/vendor/dashboard" : "/" });
+      void navigate({ to: isVendorLogin ? "/vendor/dashboard" : "/" });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Authentication failed. Please try again.");
     } finally {
