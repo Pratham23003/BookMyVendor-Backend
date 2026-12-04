@@ -8,6 +8,7 @@ import {
 import { validateRequest } from '../../middlewares/validate.middleware.js';
 import { portfolioRouter } from '../portfolio/portfolio.routes.js';
 import { servicesRouter } from '../services/services.routes.js';
+import { vendorBookingsRouter } from '../bookings/bookings.routes.js';
 import { vendorEnquiriesRouter } from '../enquiries/enquiries.routes.js';
 import { vendorVerificationRouter } from '../verification/verification.routes.js';
 import {
@@ -247,5 +248,6 @@ vendorsRouter.use('/me/services', servicesRouter);
 vendorsRouter.use('/me/portfolio', portfolioRouter);
 vendorsRouter.use('/me/verification', vendorVerificationRouter);
 vendorsRouter.use('/me/enquiries', vendorEnquiriesRouter);
+vendorsRouter.use('/me/bookings', vendorBookingsRouter);
 
 export { vendorsRouter };

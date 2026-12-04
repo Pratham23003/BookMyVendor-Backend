@@ -168,6 +168,15 @@ describe('Phase 6.1 — Customized Quotations Integration Tests', () => {
       );
     }
     if (createdEnquiryIds.length > 0) {
+      await prisma.bookingStatusHistory.deleteMany({
+        where: { booking: { enquiryId: { in: createdEnquiryIds } } },
+      });
+      await prisma.cancellation.deleteMany({
+        where: { booking: { enquiryId: { in: createdEnquiryIds } } },
+      });
+      await prisma.booking.deleteMany({
+        where: { enquiryId: { in: createdEnquiryIds } },
+      });
       await prisma.quotation.deleteMany({
         where: { enquiryId: { in: createdEnquiryIds } },
       });

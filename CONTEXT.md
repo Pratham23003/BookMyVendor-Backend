@@ -136,3 +136,33 @@ This file tracks every change made across phases so Saksham, Pratham, and any fu
 - **`tests/quotations.unit.test.ts`:** 3 unit tests (server-side pricing math, invalid discount/advance/quantity rejection, expiry clamping).
 - **`tests/phase6_1.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (backend-computed totals ignoring client spoofs, authorization, immutable sent terms, revision chain, automatic expiry, concurrent accept vs withdraw race, Swagger spec).
 - **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**23 / 23 Passed**).
+
+---
+
+## Phase 6.2 — Booking Lifecycle
+- **Branch:** `feat/phase-6.2-bookings` (branched from `feat/phase-6.1-quotations`)
+
+### 1. Database & Migration
+- **`prisma/schema.prisma`:** Added `BookingStatus`, `BookingPaymentStatus`, `PlatformSettings`, `Booking`, `BookingStatusHistory`, `IdempotencyKey`, and `Cancellation`.
+- **`prisma/migrations/20261204125419_add_booking_lifecycle/migration.sql`:** Applied to Neon DB with financial `CHECK` constraints on `platform_settings`, `booking`, and `cancellation`.
+
+### 2. New & Updated Source Files
+- **`src/modules/bookings/`:**
+  - `bookings.policies.ts`: 24h vendor approval & 30m payment deadline calculators (clamped to `serviceStartAt`), booking reference generator, and exact Flexible/Moderate/Strict/Vendor/Unpaid cancellation refund matrix.
+  - `bookings.validator.ts`, `bookings.repository.ts`, `bookings.service.ts`, `bookings.controller.ts`, `bookings.routes.ts`: Implemented and documented:
+    - `GET /api/v1/bookings/me` & `GET /api/v1/vendors/me/bookings`
+    - `GET /api/v1/bookings/:bookingId` & `GET /api/v1/bookings/:bookingId/history`
+    - `POST /api/v1/bookings/:bookingId/approve` (sets 30m `paymentDeadlineAt`)
+    - `POST /api/v1/bookings/:bookingId/reject`
+    - `POST /api/v1/bookings/:bookingId/cancel` (records `Cancellation` snapshot)
+    - `POST /api/v1/bookings/:bookingId/mark-delivered` (`CONFIRMED` -> `IN_PROGRESS`)
+    - `POST /api/v1/bookings/:bookingId/confirm-completion` (`IN_PROGRESS` -> `COMPLETED`)
+    - `processExpiredBookings()` idempotent batch expiry processor.
+- **`src/modules/quotations/quotations.service.ts`:** Atomically creates `Booking` inside `acceptQuotation`.
+- **`src/modules/vendors/vendors.routes.ts`, `src/routes/index.ts`, `src/config/swagger.ts`, `TASKS.md`, `progress.md`:** Wired routes, Swagger `Bookings` tag, and trackers.
+
+### 3. Automated Tests & Verification
+- **`tests/bookings.unit.test.ts`:** 2 unit tests (24h/30m deadline clamping, complete Flexible/Moderate/Strict/Vendor/Unpaid cancellation refund matrix).
+- **`tests/phase6_2.integration.test.ts`:** 2 live integration tests against Neon DB & Express app (atomic booking creation, authorization, delivery/completion gating, overlapping manual approvals, concurrent approve vs reject race, expiry processing, Swagger spec).
+- **`tests/phase6_1.integration.test.ts`:** Updated teardown to remove `Booking`/`Cancellation`/`BookingStatusHistory` before `Quotation` cleanup.
+- **Results:** `npm.cmd run typecheck` (Pass), `npm.cmd run build` (Pass), `npm.cmd test` (**27 / 27 Passed**).

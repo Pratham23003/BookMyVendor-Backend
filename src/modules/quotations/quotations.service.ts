@@ -8,6 +8,7 @@ import {
   VendorVerificationStatus,
 } from '../../generated/prisma/enums.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { bookingsService } from '../bookings/bookings.service.js';
 import { enquiriesRepository } from '../enquiries/enquiries.repository.js';
 import {
   computeQuotationExpiry,
@@ -715,10 +716,23 @@ export const quotationsService = {
           },
         });
 
-        return quotationsRepository.findById(current.id, tx);
+        const booking = await bookingsService.createBookingFromAcceptedQuotation(
+          tx,
+          {
+            quotation: current,
+            acceptedAt: now,
+            acceptedById: consumerId,
+          }
+        );
+
+        const refreshed = await quotationsRepository.findById(current.id, tx);
+        return { quotation: refreshed!, booking };
       });
 
-      return sanitizeQuotation(accepted!);
+      return {
+        ...sanitizeQuotation(accepted.quotation),
+        booking: accepted.booking,
+      };
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { adminAuditRouter } from '../modules/audit/audit.routes.js';
 import { authRouter } from '../modules/auth/auth.routes.js';
+import { bookingsRouter } from '../modules/bookings/bookings.routes.js';
 import {
   adminCategoriesRouter,
   categoriesRouter,
@@ -35,5 +36,6 @@ apiV1Router.use('/users', savedVendorsRouter);
 apiV1Router.use('/enquiries', enquiriesRouter);
 apiV1Router.use('/conversations', messagingRouter);
 apiV1Router.use('/quotations', quotationsRouter);
+apiV1Router.use('/bookings', bookingsRouter);
 
 export { apiV1Router };

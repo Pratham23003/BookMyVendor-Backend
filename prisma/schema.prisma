@@ -111,6 +111,25 @@ enum QuotationStatus {
   SUPERSEDED
 }
 
+enum BookingStatus {
+  PENDING_APPROVAL
+  AWAITING_PAYMENT
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum BookingPaymentStatus {
+  UNPAID
+  PARTIALLY_PAID
+  FULLY_PAID
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
 model User {
   id            String        @id
   name          String
@@ -137,6 +156,10 @@ model User {
   conversationReadStates ConversationReadState[]
   consumerQuotations    Quotation[]            @relation("ConsumerQuotations")
   quotationChanges      QuotationStatusHistory[] @relation("QuotationStatusChanger")
+  consumerBookings      Booking[]              @relation("ConsumerBookings")
+  bookingStatusChanges  BookingStatusHistory[] @relation("BookingStatusChanger")
+  idempotencyKeys       IdempotencyKey[]
+  initiatedCancellations Cancellation[]        @relation("CancellationInitiator")
 
   @@map("user")
 }
@@ -241,6 +264,7 @@ model Vendor {
   enquiries     Enquiry[]            @relation("VendorEnquiries")
   conversations Conversation[]       @relation("VendorConversations")
   quotations    Quotation[]          @relation("VendorQuotations")
+  bookings      Booking[]            @relation("VendorBookings")
 
   @@index([city, state])
   @@index([verificationStatus, isPublished, operationalStatus])
@@ -496,6 +520,7 @@ model Enquiry {
   service  Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   conversation Conversation?
   quotations   Quotation[]
+  bookings     Booking[]
 
   @@index([consumerId, createdAt])
   @@index([vendorId, status, createdAt])
@@ -602,6 +627,7 @@ model Quotation {
   revisions       Quotation[]              @relation("QuotationRevision")
   items           QuotationItem[]
   statusHistory   QuotationStatusHistory[]
+  booking         Booking?
 
   @@unique([enquiryId, revisionNumber])
   @@index([enquiryId, status])
@@ -641,4 +667,122 @@ model QuotationStatusHistory {
 
   @@index([quotationId, createdAt])
   @@map("quotation_status_history")
+}
+
+model PlatformSettings {
+  id                String   @id @default("default")
+  commissionRateBps Int      @default(1000)
+  updatedById       String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("platform_settings")
+}
+
+model Booking {
+  id                       String                 @id @default(uuid(7))
+  bookingReference         String                 @unique
+  enquiryId                String
+  quotationId              String                 @unique
+  consumerId               String
+  vendorId                 String
+  quotationSnapshot        Json
+  serviceStartAt           DateTime
+  serviceEndAt             DateTime?
+  eventLocation            String
+  eventCity                String
+  eventState               String
+  totalAmountMinor         Int
+  requiredAdvanceMinor     Int
+  remainingBalanceMinor    Int
+  paidAmountMinor          Int                    @default(0)
+  refundedAmountMinor      Int                    @default(0)
+  currency                 String                 @default("INR")
+  commissionRateBps        Int                    @default(1000)
+  cancellationPolicy       CancellationPolicyType
+  status                   BookingStatus          @default(PENDING_APPROVAL)
+  paymentStatus            BookingPaymentStatus   @default(UNPAID)
+  vendorApprovalDeadlineAt DateTime
+  paymentDeadlineAt        DateTime?
+  approvedAt               DateTime?
+  rejectedAt               DateTime?
+  confirmedAt              DateTime?
+  deliveredAt              DateTime?
+  completedAt              DateTime?
+  cancelledAt              DateTime?
+  expiredAt                DateTime?
+  rejectionReason          String?
+  cancellationReason       String?
+  cancelledById            String?
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
+
+  enquiry         Enquiry                @relation(fields: [enquiryId], references: [id], onDelete: Restrict)
+  quotation       Quotation              @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+  consumer        User                   @relation("ConsumerBookings", fields: [consumerId], references: [id], onDelete: Restrict)
+  vendor          Vendor                 @relation("VendorBookings", fields: [vendorId], references: [id], onDelete: Restrict)
+  statusHistory   BookingStatusHistory[]
+  cancellation    Cancellation?
+  idempotencyKeys IdempotencyKey[]
+
+  @@index([consumerId, status, createdAt])
+  @@index([vendorId, status, createdAt])
+  @@index([status, vendorApprovalDeadlineAt])
+  @@index([status, paymentDeadlineAt])
+  @@map("booking")
+}
+
+model BookingStatusHistory {
+  id          String         @id @default(uuid(7))
+  bookingId   String
+  fromStatus  BookingStatus?
+  toStatus    BookingStatus
+  changedById String?
+  reason      String?
+  metadata    Json?
+  createdAt   DateTime       @default(now())
+
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  changedBy User?   @relation("BookingStatusChanger", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([bookingId, createdAt])
+  @@map("booking_status_history")
+}
+
+model IdempotencyKey {
+  id             String   @id @default(uuid(7))
+  scope          String
+  key            String
+  userId         String
+  bookingId      String?
+  finalized      Boolean  @default(false)
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@unique([scope, userId, key])
+  @@index([bookingId])
+  @@map("idempotency_key")
+}
+
+model Cancellation {
+  id                    String                 @id @default(uuid(7))
+  bookingId             String                 @unique
+  initiatedById         String
+  initiatorRole         String
+  reason                String?
+  policySnapshot        CancellationPolicyType
+  refundPercentage      Int
+  refundableAmountMinor Int
+  createdAt             DateTime               @default(now())
+
+  booking     Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  initiatedBy User    @relation("CancellationInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
+
+  @@index([initiatedById])
+  @@map("cancellation")
 }

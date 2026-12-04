@@ -64,6 +64,10 @@ const swaggerOptions: swaggerJsdoc.Options = {
         description: 'Customized vendor quotations, revisions, expiry, and consumer acceptance/rejection',
       },
       {
+        name: 'Bookings',
+        description: 'Vendor-approved booking lifecycle, deadlines, cancellations, and completion',
+      },
+      {
         name: 'Services',
         description: 'Vendor-owned service management (indicative pricing)',
       },

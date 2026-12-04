@@ -149,6 +149,12 @@ All checks below were executed after the final code edits:
    - Implemented `src/modules/quotations/` (`POST /api/v1/enquiries/:enquiryId/quotations`, `GET /api/v1/quotations/me`, `GET /api/v1/quotations/:quotationId`, `PATCH /api/v1/quotations/:quotationId`, `POST /api/v1/quotations/:quotationId/send`, `POST /api/v1/quotations/:quotationId/revise`, `POST /api/v1/quotations/:quotationId/accept`, `POST /api/v1/quotations/:quotationId/reject`, `POST /api/v1/quotations/:quotationId/withdraw`).
    - Enforced backend-calculated totals, immutable sent/superseded revisions, 48h default expiry clamped to `eventStartAt`, automatic expiry checks, vendor eligibility, participant authorization, and `SELECT ... FOR UPDATE` serialization of concurrent accept/withdraw/revise transitions.
    - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (23/23 passing across Phases 4, 5.1, 5.2, and 6.1).
-10. **Remaining Marketplace Phases (Pending — Next: Phase 6.2):**
-   - Phase 6.2: Booking Lifecycle (24h vendor approval, 30m payment window, expiry processing).
-   - Later phases: Payments, cancellations/refunds, commission/settlements, reviews, disputes, notifications, dashboards, and hardening.
+10. **Phase 6.2 — Booking Lifecycle (Completed & Verified):**
+   - Branch: `feat/phase-6.2-bookings` (branched from `feat/phase-6.1-quotations`). Added `BookingStatus`, `BookingPaymentStatus`, `PlatformSettings`, `Booking` (`quotationId` unique, `bookingReference` unique, immutable `quotationSnapshot`, locked `commissionRateBps`), `BookingStatusHistory`, `IdempotencyKey`, and `Cancellation` with financial `CHECK` constraints via migration `20261204125419_add_booking_lifecycle`.
+   - Wired `quotationsService.acceptQuotation` to atomically create the `Booking` (`PENDING_APPROVAL`, 24h approval deadline clamped to `serviceStartAt`).
+   - Implemented `src/modules/bookings/` (`GET /api/v1/bookings/me`, `GET /api/v1/vendors/me/bookings`, `GET /api/v1/bookings/:bookingId`, `POST /api/v1/bookings/:bookingId/approve`, `/reject`, `/cancel`, `/mark-delivered`, `/confirm-completion`, `GET /api/v1/bookings/:bookingId/history`), plus `processExpiredBookings` batch expiry and exact Flexible/Moderate/Strict cancellation matrix calculations (`bookings.policies.ts`).
+   - Enforced `SELECT ... FOR UPDATE` serialization, overlapping manual approvals without availability locks, and separation of `BookingStatus` from `BookingPaymentStatus`.
+   - **Verified after final edits:** `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (27/27 passing across Phases 4, 5.1, 5.2, 6.1, and 6.2).
+11. **Remaining Marketplace Phases (Pending — Next: Phase 7.1):**
+   - Phase 7.1: Payment Infrastructure (Advance & Balance).
+   - Later phases: Cancellations/refunds execution, commission/settlements, reviews, disputes, notifications, dashboards, and hardening.
