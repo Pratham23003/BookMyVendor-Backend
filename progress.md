@@ -209,4 +209,22 @@ All checks below were executed after the final code edits:
    - Added `tests/security.unit.test.ts` (3 security unit tests) and `tests/phase9.e2e.test.ts` (full end-to-end marketplace journey from vendor onboard -> discovery -> enquiry -> Socket.IO messaging -> quotation -> booking -> advance/balance webhooks -> delivery/completion -> review -> payout settlement webhook -> dashboards).
    - **Verified after final edits:** `prisma validate` (valid), `npm run typecheck` (0 errors), `npm run build` (0 errors), and `npm test` (**59/59 passing across 28 suites** covering Phases 4–9).
 20. **All Phases 1–9 Completed:**
-   - All planned backend phases are implemented, tested, and PR'd (`PR #1` through `PR #14`). Ready for production deployment once owner selects external production gateway/SMS/scanner credentials.
+   - All planned backend phases are implemented, tested, and merged (`PR #1` through `PR #14`, `main` at `31175ae` with `59/59` tests passing across `28` suites).
+   - Gmail SMTP (`160860031@ggi.ac.in`) configured and verified in `.env`; `SakshamHandoff.md` cleaned up from backend repo.
+21. **Frontend Repository Split & Initial Integration (Completed & Verified):**
+   - Extracted PR #15 `frontend/` into separate repository `BookMyVendor-Frontend` (`Pratham23003/BookMyVendor-Frontend`, `main` at `2e8aaf0`).
+   - Added `.env.example` (`VITE_API_BASE_URL=http://localhost:5000`), `src/lib/api-client.ts` (`credentials: "include"`, `ApiClientError`, `/api/v1` envelope unwrapping), `src/lib/auth-api.ts`, `src/hooks/use-auth.ts`, and `src/lib/marketplace-api.ts`.
+   - Wired `auth-form.tsx` (login/signup), `shared.tsx` (`SiteHeader` session state & sign-out), `explore.tsx` (`/api/v1/categories` & `/api/v1/vendors`), `vendors.$vendorId.tsx` (`/api/v1/vendors/:slug`), and `vendor.dashboard.tsx` (`/api/v1/vendors/me`, `/api/v1/vendors/onboard`, `PATCH /api/v1/vendors/me`).
+   - Updated backend `.env` `CORS_ORIGIN` to `http://localhost:5173,http://localhost:3000`.
+   - **Verified:** `BookMyVendor-Frontend` `vitest run` (**1/1 passing**) and `vite build` (client + SSR/Nitro builds succeeded with 0 errors).
+22. **Phase 10.1 — Comprehensive Backend Audit, QA & Hardening (`fix/phase-10-backend-audit`):**
+   - Conducted full-stack audit across 46 Prisma models, 28 enums, 16 migrations, auth/RBAC, verification encryption, bookings, payments, refunds, settlements, Socket.IO, discovery, reviews/reputation, disputes, notifications, dashboards, and API contracts.
+   - **Fixed confirmed defects:**
+     - `AUD-01`: Late/post-expiry `payment.succeeded` now increments `booking.paidAmountMinor` & updates `paymentStatus` so subsequent refunds succeed cleanly.
+     - `AUD-02`: Moved `paymentWebhookEvent.create` inside `prisma.$transaction` so failed/unmatched webhook deliveries do not poison retries.
+     - `AUD-03`: Blocked manual `completeSettlement` / `failSettlement` overrides in `NODE_ENV=production` (must come from verified provider webhooks).
+     - `AUD-04`: Added `FOR UPDATE` row lock on `dispute` in `resolveAdminDispute`.
+     - `AUD-05`: Added atomic conditional `consumedAt: null` update in `verifyPhoneOtp` to prevent concurrent OTP replay.
+     - `AUD-06`: Socket.IO `assertActiveSession()` now calls `socket.disconnect(true)` on `401`/`403` failures.
+     - `AUD-07`: Added `take: 500` recipient cap on `targetRole` admin notification broadcasts.
+   - Added `docs/audit/*` (8 audit deliverables) and `tests/phase10.audit-regressions.test.ts`.
