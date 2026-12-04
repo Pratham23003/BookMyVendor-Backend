@@ -279,6 +279,11 @@ function VendorDashboard() {
                 {active === "verification" && <>
                   <div className="flex items-start gap-4 border border-border bg-background p-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-olive/10 text-olive"><ShieldCheck className="size-5" /></span><div><p className="font-medium">Status: {myVendorQuery.data?.vendor?.verificationStatus ?? "Not onboarded"}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Verify your business phone/email via OTP, then publish your profile once approved.</p></div></div>
                   {isAuthenticated && myVendorQuery.data?.vendor && (
+                    myVendorQuery.data.vendor.phoneVerified ? (
+                      <div className="border border-border bg-olive/10 p-4 text-sm font-medium text-olive">
+                        Phone number verified.
+                      </div>
+                    ) : (
                     <div className="space-y-3 border border-border p-4">
                       <p className="text-sm font-medium">OTP Verification</p>
                       <div className="flex flex-wrap gap-2">
@@ -297,6 +302,7 @@ function VendorDashboard() {
                         }}>Verify OTP</Button>
                       </div>
                     </div>
+                    )
                   )}
                 </>}
               </div>

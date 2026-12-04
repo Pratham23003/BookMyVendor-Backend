@@ -82,6 +82,7 @@ export type MyVendorProfileDto = {
   postalCode: string;
   country: string;
   websiteUrl?: string | null;
+  phoneVerified?: boolean;
   verificationStatus: string;
   operationalStatus?: string;
 };
