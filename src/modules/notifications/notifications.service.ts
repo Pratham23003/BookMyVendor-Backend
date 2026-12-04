@@ -234,6 +234,7 @@ export const notificationsService = {
           user: { status: AccountStatus.ACTIVE },
         },
         select: { userId: true },
+        take: 500,
       });
       targetUserIds = Array.from(new Set(roleHolders.map((r) => r.userId)));
     }

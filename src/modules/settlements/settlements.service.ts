@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { prisma } from '../../config/database.js';
+import { env } from '../../config/env.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import {
   NotificationCategory,
@@ -598,6 +599,11 @@ export const settlementsService = {
   },
 
   async completeSettlement(adminUserId: string, settlementId: string) {
+    if (env.NODE_ENV === 'production') {
+      throw ApiError.forbidden(
+        'Manual settlement completion is disabled in production; settlements must be confirmed via verified provider webhooks'
+      );
+    }
     const result = await prisma.$transaction((tx) =>
       this.completeSettlementTx(tx, {
         settlementId,
@@ -626,6 +632,11 @@ export const settlementsService = {
     settlementId: string,
     reason?: string
   ) {
+    if (env.NODE_ENV === 'production') {
+      throw ApiError.forbidden(
+        'Manual settlement failure is disabled in production; settlements must be updated via verified provider webhooks'
+      );
+    }
     return prisma.$transaction((tx) =>
       this.failSettlementTx(tx, {
         settlementId,

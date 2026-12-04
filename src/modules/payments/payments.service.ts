@@ -340,37 +340,38 @@ export const paymentsService = {
 
     const { payload } = params;
 
-    // Event deduplication via unique (provider, eventId)
-    let webhookEventId = '';
-    try {
-      const evt = await prisma.paymentWebhookEvent.create({
-        data: {
-          provider: params.providerName,
-          eventId: payload.eventId,
-          eventType: payload.eventType,
-          providerOrderId: payload.providerOrderId,
-          providerPaymentId: payload.providerPaymentId ?? null,
-          signatureVerified: true,
-          processed: false,
-          payload: payload as unknown as Prisma.InputJsonValue,
-        },
-        select: { id: true },
-      });
-      webhookEventId = evt.id;
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        return {
-          deduplicated: true,
-          eventId: payload.eventId,
-        };
-      }
-      throw error;
-    }
-
     return prisma.$transaction(async (tx) => {
+      // Event deduplication via unique (provider, eventId) inside the transaction
+      // so transient failures roll back and allow provider retries.
+      let webhookEventId = '';
+      try {
+        const evt = await tx.paymentWebhookEvent.create({
+          data: {
+            provider: params.providerName,
+            eventId: payload.eventId,
+            eventType: payload.eventType,
+            providerOrderId: payload.providerOrderId,
+            providerPaymentId: payload.providerPaymentId ?? null,
+            signatureVerified: true,
+            processed: false,
+            payload: payload as unknown as Prisma.InputJsonValue,
+          },
+          select: { id: true },
+        });
+        webhookEventId = evt.id;
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          return {
+            deduplicated: true,
+            eventId: payload.eventId,
+          };
+        }
+        throw error;
+      }
+
       if (
         payload.eventType === 'refund.succeeded' ||
         payload.eventType === 'refund.failed'
@@ -796,13 +797,30 @@ export const paymentsService = {
         latestBooking.status === BookingStatus.REJECTED;
 
       if (isLateOrIneligible) {
-        // Record collected payment and route to reconciliation; NEVER confirm an expired/cancelled booking!
+        // Record collected payment, update booking.paidAmountMinor so refunds stay bounded,
+        // and route to reconciliation; NEVER confirm an expired/cancelled booking!
+        const nextPaidAmount =
+          latestBooking.paidAmountMinor + payment.amountMinor;
+        const nextPaymentStatus = computeAggregatePaymentStatus(
+          nextPaidAmount,
+          latestBooking.totalAmountMinor,
+          latestBooking.refundedAmountMinor
+        );
+
         await tx.payment.update({
           where: { id: payment.id },
           data: {
             status: PaymentTransactionStatus.SUCCEEDED,
             providerPaymentId,
             succeededAt: now,
+          },
+        });
+
+        await tx.booking.update({
+          where: { id: latestBooking.id },
+          data: {
+            paidAmountMinor: nextPaidAmount,
+            paymentStatus: nextPaymentStatus,
           },
         });
 

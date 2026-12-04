@@ -1,6 +1,6 @@
 # BookMyVendor — Production Readiness & Open Owner Decisions
 
-**Status:** Development-complete backend (Phases 1–8.5). **Not yet production-ready** until the blockers and unresolved business policies below are addressed.
+**Status:** Development-complete & Phase 10.1 audited backend (Phases 1–10.1). **Not yet production-ready** until the blockers and unresolved business policies below are addressed.
 
 ---
 

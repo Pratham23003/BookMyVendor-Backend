@@ -395,6 +395,7 @@ export const disputesService = {
     input: ResolveDisputeInput
   ) {
     const updated = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "dispute" WHERE id = ${disputeId} FOR UPDATE`;
       const existing = await disputesRepository.findDisputeById(disputeId, tx);
       if (!existing) {
         throw ApiError.notFound('Dispute not found');
