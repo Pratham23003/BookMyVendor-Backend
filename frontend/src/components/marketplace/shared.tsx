@@ -5,6 +5,8 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Flower2,
   Heart,
   MapPin,
@@ -18,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AUTH_QUERY_KEY } from "@/hooks/use-auth";
 import { useSession } from "@/hooks/use-session";
 import { workflowApi } from "@/lib/workflow-api";
@@ -405,4 +408,104 @@ export function TrustNote({ light = false }: { light?: boolean }) {
 
 export function InlineCheck({ children }: { children: string }) {
   return <span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><Check className="size-4 text-olive" />{children}</span>;
+}
+
+export function TablePagination({
+  page,
+  totalPages,
+  totalItems,
+  limit,
+  visibleCount,
+  isFetching = false,
+  onPageChange,
+  onLimitChange,
+}: {
+  page: number;
+  totalPages: number;
+  totalItems: number;
+  limit: number;
+  visibleCount?: number;
+  isFetching?: boolean;
+  onPageChange: (nextPage: number) => void;
+  onLimitChange?: (nextLimit: number) => void;
+}) {
+  const safeTotalPages = Math.max(1, totalPages);
+  const canPrev = page > 1;
+  const canNext = page < safeTotalPages;
+  const start = totalItems === 0 ? 0 : (page - 1) * limit + 1;
+  const end = totalItems === 0 ? 0 : Math.min(page * limit, totalItems);
+
+  const pageNumbers: number[] = [];
+  const startPage = Math.max(1, page - 2);
+  const endPage = Math.min(safeTotalPages, startPage + 4);
+  const adjustedStart = Math.max(1, endPage - 4);
+  for (let p = adjustedStart; p <= endPage; p += 1) {
+    pageNumbers.push(p);
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-3">
+        <span>
+          {totalItems > 0
+            ? `Showing ${start}–${end} of ${totalItems} · Page ${page} of ${safeTotalPages}`
+            : `Page ${page} of ${safeTotalPages}`}
+          {visibleCount !== undefined && visibleCount !== (end - start + (totalItems > 0 ? 1 : 0))
+            ? ` (${visibleCount} shown on page)`
+            : ""}
+          {isFetching ? " · Updating..." : ""}
+        </span>
+        {onLimitChange && (
+          <div className="flex items-center gap-1.5">
+            <span>Rows:</span>
+            <Select value={String(limit)} onValueChange={(v) => onLimitChange(Number(v))}>
+              <SelectTrigger className="h-7 w-[68px] text-xs" aria-label="Rows per page">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="10">10</SelectItem>
+                <SelectItem value="20">20</SelectItem>
+                <SelectItem value="50">50</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-7 px-2 text-xs"
+          disabled={!canPrev}
+          onClick={() => onPageChange(page - 1)}
+        >
+          <ChevronLeft className="size-3.5" /> Prev
+        </Button>
+        {pageNumbers.map((num) => (
+          <Button
+            key={num}
+            type="button"
+            size="sm"
+            variant={num === page ? "default" : "ghost"}
+            className="h-7 min-w-7 px-2 text-xs"
+            onClick={() => onPageChange(num)}
+          >
+            {num}
+          </Button>
+        ))}
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-7 px-2 text-xs"
+          disabled={!canNext}
+          onClick={() => onPageChange(page + 1)}
+        >
+          Next <ChevronRight className="size-3.5" />
+        </Button>
+      </div>
+    </div>
+  );
 }

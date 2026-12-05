@@ -24,13 +24,12 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
   const [activeOrder, setActiveOrder] = useState<PaymentOrderDto | null>(null);
   const [localMessage, setLocalMessage] = useState("");
 
-  const isClosedBooking =
-    booking.status === "CANCELLED" || booking.status === "REJECTED" || booking.status === "EXPIRED";
+  const isClosedBooking = ["CANCELLED", "REJECTED", "EXPIRED"].includes(booking.status);
   const remainingMinor = isClosedBooking ? 0 : Math.max(0, booking.totalAmountMinor - booking.paidAmountMinor);
   const remainingInr = Math.round(remainingMinor / 100);
-  const canPayAdvance = isConsumer && booking.status === "AWAITING_PAYMENT";
+  const canPayAdvance = isConsumer && !isClosedBooking && booking.status === "AWAITING_PAYMENT";
   const canPayBalance =
-    isConsumer && (booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") && remainingMinor > 0;
+    isConsumer && !isClosedBooking && (booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") && remainingMinor > 0;
   const canCheckRefund =
     isConsumer && booking.paidAmountMinor > 0 && (booking.status === "CANCELLED" || booking.status === "EXPIRED");
 
@@ -147,12 +146,14 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
     <div className="mt-4 border-t border-border pt-4">
       <div className="grid grid-cols-2 gap-3 bg-secondary/35 p-3 text-xs sm:grid-cols-4">
         <div>
-          <span className="text-muted-foreground">Total</span>
+          <span className="text-muted-foreground">{isClosedBooking ? "Booking total" : "Total"}</span>
           <p className="mt-0.5 font-semibold text-foreground">{formatMinorInr(booking.totalAmountMinor)}</p>
         </div>
         <div>
-          <span className="text-muted-foreground">Advance required</span>
-          <p className="mt-0.5 font-semibold text-foreground">{formatMinorInr(booking.requiredAdvanceMinor)}</p>
+          <span className="text-muted-foreground">{isClosedBooking ? "Status" : "Advance required"}</span>
+          <p className={`mt-0.5 font-semibold ${isClosedBooking ? "text-destructive" : "text-foreground"}`}>
+            {isClosedBooking ? booking.status : formatMinorInr(booking.requiredAdvanceMinor)}
+          </p>
         </div>
         <div>
           <span className="text-muted-foreground">Paid</span>
@@ -166,7 +167,7 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
         </div>
       </div>
 
-      {isClosedBooking && (
+      {isClosedBooking && booking.paidAmountMinor === 0 && (
         <p className="mt-3 border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
           Booking {booking.status.toLowerCase()} — no further payment is required or accepted.
         </p>

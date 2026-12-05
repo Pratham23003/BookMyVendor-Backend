@@ -2,6 +2,7 @@ import { prisma } from '../../config/database.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import {
   EnquiryStatus,
+  QuotationStatus,
   VendorPenaltyType,
 } from '../../generated/prisma/enums.js';
 import { buildActivePenaltyWhere } from '../discovery/discovery.repository.js';
@@ -213,14 +214,31 @@ export const enquiriesRepository = {
     allowedFrom: EnquiryStatus[];
     data: Prisma.EnquiryUpdateManyMutationInput;
   }) {
-    const updated = await prisma.enquiry.updateMany({
-      where: {
-        id: params.enquiryId,
-        status: { in: params.allowedFrom },
-      },
-      data: params.data,
+    const updated = await prisma.$transaction(async (tx) => {
+      const res = await tx.enquiry.updateMany({
+        where: {
+          id: params.enquiryId,
+          status: { in: params.allowedFrom },
+        },
+        data: params.data,
+      });
+      if (res.count === 0) {
+        return 0;
+      }
+      await tx.quotation.updateMany({
+        where: {
+          enquiryId: params.enquiryId,
+          status: { in: [QuotationStatus.DRAFT, QuotationStatus.SENT] },
+        },
+        data: {
+          status: QuotationStatus.WITHDRAWN,
+          withdrawnAt: new Date(),
+          withdrawalReason: 'Enquiry cancelled or closed',
+        },
+      });
+      return res.count;
     });
-    if (updated.count === 0) {
+    if (updated === 0) {
       return null;
     }
     return this.findById(params.enquiryId);
