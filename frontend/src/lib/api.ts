@@ -51,44 +51,47 @@ export async function apiFetch<T = unknown>(
 
 export async function getSession(): Promise<SessionPayload> {
   try {
-    const data = await apiFetch<SessionPayload>("/api/auth/get-session");
-    if (!data || !data.user) return null;
-    try {
-      const me = await apiFetch<{
-        data?: {
-          roles?: string[];
-          role?: string;
-          vendorProfile?: unknown;
-          user?: { roles?: string[]; role?: string; vendorProfile?: unknown };
-        };
+    const me = await apiFetch<{
+      data?: {
+        user?: AuthUser & { roles?: string[]; role?: string; vendorProfile?: unknown };
+        session?: { id: string; expiresAt: string };
         roles?: string[];
         role?: string;
         vendorProfile?: unknown;
-      }>("/api/v1/auth/me");
-      const roles = [
-        ...(Array.isArray(me?.data?.user?.roles) ? me.data.user.roles : []),
-        ...(Array.isArray(me?.data?.roles) ? me.data.roles : []),
-        ...(Array.isArray(me?.roles) ? me.roles : []),
-      ].map((r) => String(r).toUpperCase());
-      const rawRole = String(
-        me?.data?.user?.role ?? me?.data?.role ?? me?.role ?? data.user.role ?? "",
-      ).toUpperCase();
-      const hasVendorProfile = Boolean(
-        me?.data?.user?.vendorProfile ?? me?.data?.vendorProfile ?? me?.vendorProfile,
-      );
-      const resolvedRole =
-        rawRole === "VENDOR" || roles.includes("VENDOR") || hasVendorProfile
-          ? "VENDOR"
-          : rawRole === "ADMIN" || roles.includes("ADMIN")
-            ? "ADMIN"
-            : "CONSUMER";
-      return {
-        ...data,
-        user: { ...data.user, role: resolvedRole },
       };
-    } catch {
-      return data;
-    }
+      user?: AuthUser & { roles?: string[]; role?: string; vendorProfile?: unknown };
+      session?: { id: string; expiresAt: string };
+      roles?: string[];
+      role?: string;
+      vendorProfile?: unknown;
+    }>("/api/v1/auth/me");
+    const meUser = me?.data?.user ?? me?.user;
+    if (!meUser) return null;
+    const roles = [
+      ...(Array.isArray(meUser.roles) ? meUser.roles : []),
+      ...(Array.isArray(me?.data?.roles) ? me.data.roles : []),
+      ...(Array.isArray(me?.roles) ? me.roles : []),
+    ].map((r) => String(r).toUpperCase());
+    const rawRole = String(meUser.role ?? me?.data?.role ?? me?.role ?? "").toUpperCase();
+    const hasVendorProfile = Boolean(
+      meUser.vendorProfile ?? me?.data?.vendorProfile ?? me?.vendorProfile,
+    );
+    const resolvedRole =
+      rawRole === "VENDOR" || roles.includes("VENDOR") || hasVendorProfile
+        ? "VENDOR"
+        : rawRole === "ADMIN" || roles.includes("ADMIN")
+          ? "ADMIN"
+          : "CONSUMER";
+    return {
+      user: {
+        id: meUser.id,
+        name: meUser.name,
+        email: meUser.email,
+        image: meUser.image ?? null,
+        role: resolvedRole,
+      },
+      session: me?.data?.session ?? me?.session ?? { id: "", expiresAt: "" },
+    };
   } catch {
     return null;
   }

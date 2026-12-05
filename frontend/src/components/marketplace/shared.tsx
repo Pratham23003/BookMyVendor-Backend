@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AUTH_QUERY_KEY } from "@/hooks/use-auth";
 import { useSession } from "@/hooks/use-session";
+import { workflowApi } from "@/lib/workflow-api";
 import brandLogoMark from "@/assets/bookmyvendor-mark.png";
 import { formatRupees, type Vendor } from "@/lib/marketplace-data";
 
@@ -60,6 +61,14 @@ export function SiteHeader() {
     queryClient.setQueryData(AUTH_QUERY_KEY, null);
     await queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
     setMenuOpen(false);
+  }
+
+  function prefetchMessages() {
+    void queryClient.prefetchQuery({
+      queryKey: ["conversations"],
+      queryFn: () => workflowApi.listConversations(),
+      staleTime: 30_000,
+    });
   }
   const userInitials = user?.name
     ? user.name
@@ -139,6 +148,12 @@ export function SiteHeader() {
                   <Link to="/dashboard">Dashboard</Link>
                 </Button>
               )}
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/bookings">Bookings</Link>
+              </Button>
+              <Button variant="ghost" size="sm" asChild onMouseEnter={prefetchMessages} onFocus={prefetchMessages}>
+                <Link to="/messages">Messages</Link>
+              </Button>
               <div className="group relative">
                 <Link
                   to={user.role?.toUpperCase() === "VENDOR" ? "/vendor/profile" : "/profile"}
@@ -201,6 +216,12 @@ export function SiteHeader() {
                 <Link to={user.role?.toUpperCase() === "VENDOR" ? "/vendor/dashboard" : "/dashboard"}>
                   {user.role?.toUpperCase() === "VENDOR" ? "Studio" : "Dashboard"}
                 </Link>
+              </Button>
+              <Button variant="ghost" className="justify-start" asChild onClick={() => setMenuOpen(false)}>
+                <Link to="/bookings">Bookings</Link>
+              </Button>
+              <Button variant="ghost" className="justify-start" asChild onClick={() => setMenuOpen(false)}>
+                <Link to="/messages">Messages</Link>
               </Button>
               <Button variant="ghost" className="justify-start" asChild onClick={() => setMenuOpen(false)}>
                 <Link to={user.role?.toUpperCase() === "VENDOR" ? "/vendor/profile" : "/profile"}>My profile</Link>

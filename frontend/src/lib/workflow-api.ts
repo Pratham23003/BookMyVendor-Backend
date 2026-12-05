@@ -15,13 +15,43 @@ export type EnquiryInput = {
 export type EnquiryDto = {
   id: string;
   vendorId: string;
+  serviceId?: string | null;
   consumerId: string;
   eventType: string;
   eventStartAt: string;
+  eventLocation?: string | null;
   eventCity: string;
   eventState: string;
   requirements: string;
+  budgetMinor?: number | null;
+  currency?: string;
   status: string;
+  createdAt?: string;
+  vendor?: { id: string; businessName: string; slug: string };
+  consumer?: { id: string; name: string };
+  service?: { id: string; name: string; startingPriceMinor?: number };
+};
+
+export type CreateQuotationInput = {
+  serviceId?: string;
+  title: string;
+  serviceRequirements: string;
+  eventStartAt?: string;
+  eventLocation?: string;
+  eventCity?: string;
+  eventState?: string;
+  items: Array<{
+    title: string;
+    description?: string;
+    quantity: number;
+    unitPriceMinor: number;
+  }>;
+  discountMinor?: number;
+  currency?: string;
+  requiredAdvanceMinor: number;
+  cancellationPolicy: "FLEXIBLE" | "MODERATE" | "STRICT";
+  termsAndConditions?: string;
+  validityHours?: number;
 };
 
 export type ConversationDto = {
@@ -79,11 +109,14 @@ export type BookingDto = {
 
 export type PaymentOrderDto = {
   id: string;
+  purpose?: string;
   provider: string;
   providerOrderId?: string | null;
+  providerPaymentId?: string | null;
   amountMinor: number;
   currency: string;
   status: string;
+  createdAt?: string;
   metadata?: {
     mode?: string;
     keyId?: string;
@@ -92,6 +125,19 @@ export type PaymentOrderDto = {
     currency?: string;
     bookingReference?: string;
   } | null;
+};
+
+export type RefundTransactionDto = {
+  id: string;
+  bookingId: string;
+  paymentId: string;
+  provider: string;
+  providerRefundId?: string | null;
+  amountMinor: number;
+  currency: string;
+  status: string;
+  reason?: string | null;
+  createdAt?: string;
 };
 
 export type NotificationDto = {
@@ -153,6 +199,35 @@ export const workflowApi = {
     return apiV1<EnquiryDto>("/enquiries", {
       method: "POST",
       body: JSON.stringify(input),
+    });
+  },
+  listConsumerEnquiries() {
+    return apiV1<{ items: EnquiryDto[] }>("/enquiries/me");
+  },
+  listVendorEnquiries() {
+    return apiV1<{ items: EnquiryDto[] }>("/vendors/me/enquiries");
+  },
+  cancelEnquiry(enquiryId: string, reason?: string) {
+    return apiV1<EnquiryDto>(`/enquiries/${encodeURIComponent(enquiryId)}/cancel`, {
+      method: "POST",
+      body: JSON.stringify(reason ? { reason } : {}),
+    });
+  },
+  declineEnquiry(enquiryId: string, reason?: string) {
+    return apiV1<EnquiryDto>(`/enquiries/${encodeURIComponent(enquiryId)}/decline`, {
+      method: "POST",
+      body: JSON.stringify(reason ? { reason } : {}),
+    });
+  },
+  createQuotation(enquiryId: string, input: CreateQuotationInput) {
+    return apiV1<QuotationDto>(`/enquiries/${encodeURIComponent(enquiryId)}/quotations`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+  sendQuotation(quotationId: string) {
+    return apiV1<QuotationDto>(`/quotations/${encodeURIComponent(quotationId)}/send`, {
+      method: "POST",
     });
   },
   getOrCreateConversation(enquiryId: string) {
@@ -249,6 +324,18 @@ export const workflowApi = {
     return apiV1<{ status: string; bookingConfirmed: boolean }>(
       "/payments/razorpay/verify",
       { method: "POST", body: JSON.stringify(input) }
+    );
+  },
+  listBookingPayments(bookingId: string) {
+    return apiV1<PaymentOrderDto[]>(`/bookings/${encodeURIComponent(bookingId)}/payments`);
+  },
+  listBookingRefunds(bookingId: string) {
+    return apiV1<RefundTransactionDto[]>(`/bookings/${encodeURIComponent(bookingId)}/refunds`);
+  },
+  initiateBookingRefunds(bookingId: string, reason?: string) {
+    return apiV1<RefundTransactionDto[]>(
+      `/bookings/${encodeURIComponent(bookingId)}/refunds`,
+      { method: "POST", body: JSON.stringify(reason ? { reason } : {}) }
     );
   },
 

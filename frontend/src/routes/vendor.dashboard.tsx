@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight, BadgeCheck, BriefcaseBusiness, Camera, Check, ChevronRight,
-  CircleHelp, Clock3, Eye, FileCheck2, Globe2, Home, ImagePlus, MapPin,
+  CircleHelp, Clock3, Eye, FileCheck2, Globe2, Home, ImagePlus, MapPin, MessageCircle,
   Save, ShieldCheck, Sparkles, Store, Upload, UserRound, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -286,6 +286,11 @@ function VendorDashboard() {
               <Home className="size-4" /> Home
             </Link>
           </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/messages">
+              <MessageCircle className="size-4" /> Messages
+            </Link>
+          </Button>
           <Button variant="outline" size="sm" onClick={saveDraft}>
             <Save className="size-4" /> Save draft
           </Button>
@@ -303,6 +308,17 @@ function VendorDashboard() {
               </button>;
             })}
           </nav>
+          <div className="border-t border-border px-4 py-4">
+            <p className="px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Client inbox</p>
+            <div className="mt-2 space-y-1">
+              <Link to="/messages" className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+                <MessageCircle className="size-4 text-primary" /> Client Messages
+              </Link>
+              <Link to="/dashboard" className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <BriefcaseBusiness className="size-4 text-primary" /> Enquiries & Bookings
+              </Link>
+            </div>
+          </div>
           <div className="hidden px-5 py-6 md:block"><div className="border-t border-border pt-5"><p className="flex items-center gap-2 text-xs font-semibold text-secondary"><CircleHelp className="size-4" /> Need a hand?</p><p className="mt-2 text-xs leading-5 text-muted-foreground">Your profile stays a draft until you choose to publish it.</p></div></div>
         </aside>
 
