@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight, BadgeCheck, BriefcaseBusiness, Camera, Check, ChevronRight,
-  CircleHelp, Clock3, Eye, FileCheck2, Globe2, ImagePlus, MapPin,
+  CircleHelp, Clock3, Eye, FileCheck2, Globe2, Home, ImagePlus, MapPin,
   Save, ShieldCheck, Sparkles, Store, Upload, UserRound, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -264,7 +264,19 @@ function VendorDashboard() {
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between border-b border-border bg-card px-4 sm:px-7">
         <div className="flex items-center gap-4"><BrandMark compact /><span className="hidden border-l border-border pl-4 text-sm text-muted-foreground sm:block">Vendor studio</span></div>
-        <div className="flex items-center gap-2"><span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex"><span className="size-2 rounded-full bg-accent" /> Frontend preview</span><Button variant="outline" size="sm" onClick={saveDraft}><Save className="size-4" /> Save draft</Button></div>
+        <div className="flex items-center gap-2">
+          <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex">
+            <span className="size-2 rounded-full bg-accent" /> Frontend preview
+          </span>
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/">
+              <Home className="size-4" /> Home
+            </Link>
+          </Button>
+          <Button variant="outline" size="sm" onClick={saveDraft}>
+            <Save className="size-4" /> Save draft
+          </Button>
+        </div>
       </header>
 
       <div className="mx-auto grid max-w-[1500px] md:min-h-[calc(100vh-68px)] md:grid-cols-[250px_minmax(0,1fr)]">
