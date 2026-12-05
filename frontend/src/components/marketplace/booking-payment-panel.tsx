@@ -24,7 +24,9 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
   const [activeOrder, setActiveOrder] = useState<PaymentOrderDto | null>(null);
   const [localMessage, setLocalMessage] = useState("");
 
-  const remainingMinor = Math.max(0, booking.totalAmountMinor - booking.paidAmountMinor);
+  const isClosedBooking =
+    booking.status === "CANCELLED" || booking.status === "REJECTED" || booking.status === "EXPIRED";
+  const remainingMinor = isClosedBooking ? 0 : Math.max(0, booking.totalAmountMinor - booking.paidAmountMinor);
   const remainingInr = Math.round(remainingMinor / 100);
   const canPayAdvance = isConsumer && booking.status === "AWAITING_PAYMENT";
   const canPayBalance =
@@ -157,10 +159,18 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
           <p className="mt-0.5 font-semibold text-olive">{formatMinorInr(booking.paidAmountMinor)}</p>
         </div>
         <div>
-          <span className="text-muted-foreground">Remaining</span>
-          <p className="mt-0.5 font-semibold text-foreground">{formatMinorInr(remainingMinor)}</p>
+          <span className="text-muted-foreground">{isClosedBooking ? "Due" : "Remaining"}</span>
+          <p className="mt-0.5 font-semibold text-foreground">
+            {isClosedBooking ? "₹0 (Closed)" : formatMinorInr(remainingMinor)}
+          </p>
         </div>
       </div>
+
+      {isClosedBooking && (
+        <p className="mt-3 border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+          Booking {booking.status.toLowerCase()} — no further payment is required or accepted.
+        </p>
+      )}
 
       {localMessage && (
         <p role="status" className="mt-3 border border-border bg-muted px-3 py-2 text-xs text-foreground">
@@ -296,6 +306,7 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
                       {tx.status}
                     </span>
                     {isConsumer &&
+                      !isClosedBooking &&
                       tx.status === "PENDING" &&
                       tx.provider === "razorpay" &&
                       tx.metadata?.keyId &&
