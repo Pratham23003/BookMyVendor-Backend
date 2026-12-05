@@ -100,14 +100,18 @@ function VendorDashboard() {
     setPublished(true);
   }, [myVendorQuery.data, user?.name]);
 
+  const vendorVerificationStatus = myVendorQuery.data?.vendor?.verificationStatus;
+  const isPhoneVerified = Boolean(myVendorQuery.data?.vendor?.phoneVerified);
+  const isVendorVerified = vendorVerificationStatus === "VERIFIED";
+
   const complete = useMemo(() => ({
     business: Boolean(form.owner.trim() && form.business.trim() && form.email.trim() && form.phone.trim()),
     services: Boolean(form.category && form.city.trim() && form.serviceArea.trim() && form.about.trim()),
     plans: Boolean(form.planName.trim() && Number(form.planPrice) > 0 && form.planDetails.trim()),
     portfolio: form.portfolio.length > 0,
     availability: Boolean(form.availability && form.responseTime),
-    verification: false,
-  }), [form]);
+    verification: isVendorVerified,
+  }), [form, isVendorVerified]);
   const doneCount = Object.values(complete).filter(Boolean).length;
   const progress = Math.round((doneCount / steps.length) * 100);
   const activeIndex = steps.findIndex((step) => step.id === active);
@@ -359,7 +363,19 @@ function VendorDashboard() {
                   <InfoNote icon={<Clock3 className="size-4" />}>Availability is an indication only. Confirm the date with a client before agreeing to a booking.</InfoNote>
                 </>}
                 {active === "verification" && <>
-                  <div className="flex items-start gap-4 border border-border bg-background p-4"><span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-olive/10 text-olive"><ShieldCheck className="size-5" /></span><div><p className="font-medium">Status: {myVendorQuery.data?.vendor?.verificationStatus ?? "Not onboarded"}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Verify your business phone/email via OTP, then publish your profile once approved.</p></div></div>
+                  <div className="flex items-start gap-4 border border-border bg-background p-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-olive/10 text-olive">
+                      {isVendorVerified ? <BadgeCheck className="size-5" /> : <ShieldCheck className="size-5" />}
+                    </span>
+                    <div>
+                      <p className="font-medium">Status: {vendorVerificationStatus ?? "Not onboarded"}</p>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                        {isVendorVerified
+                          ? "Verification badge granted — your vendor profile is verified and trusted across BookMyVendor."
+                          : "Verify your business phone/email via OTP, then publish your profile once approved."}
+                      </p>
+                    </div>
+                  </div>
                   {isAuthenticated && myVendorQuery.data?.vendor && (
                     myVendorQuery.data.vendor.phoneVerified ? (
                       <div className="border border-border bg-olive/10 p-4 text-sm font-medium text-olive">
@@ -393,7 +409,7 @@ function VendorDashboard() {
             </section>
 
             <aside className="space-y-4 xl:sticky xl:top-24">
-              <div className="overflow-hidden border border-border bg-card shadow-marketplace"><div className="relative h-36 bg-secondary/70"><div className="absolute inset-0 flex items-center justify-center text-primary/50"><Sparkles className="size-8" /></div><div className="absolute -bottom-7 left-5 flex size-14 items-center justify-center rounded-full border-4 border-card bg-primary text-xl font-semibold text-primary-foreground">{form.business.trim().charAt(0) || "Y"}</div></div><div className="px-5 pb-5 pt-10"><div className="flex items-start justify-between gap-2"><div><p className="font-serif text-xl">{form.business || "Your business name"}</p><p className="mt-1 text-xs text-muted-foreground">{form.category || "Service category"}</p></div>{published && <span className="inline-flex items-center gap-1 rounded-full bg-olive/10 px-2 py-1 text-[10px] font-medium text-olive"><Globe2 className="size-3" /> Published</span>}</div><p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3.5" />{form.city || "Your location"}{form.serviceArea ? ` · serves ${form.serviceArea}` : ""}</p><p className="mt-4 line-clamp-3 text-sm leading-5 text-muted-foreground">{form.about || "Your introduction will appear here. Share your approach and the kind of work you love doing."}</p><div className="mt-4 border-t border-border pt-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Starting price</p><p className="mt-1 font-semibold">{form.planPrice && Number(form.planPrice) > 0 ? formatRupees(Number(form.planPrice)) : "Add a service plan"}</p><p className="mt-2 text-xs text-muted-foreground">{form.planName || "Plan name"}</p></div><div className="mt-4 flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground"><BadgeCheck className="size-4 text-muted-foreground" /> Verification not completed</div><Button type="button" variant="outline" className="mt-4 w-full" asChild><a href="/vendor/profile"><Eye className="size-4" /> Preview profile</a></Button></div></div>
+              <div className="overflow-hidden border border-border bg-card shadow-marketplace"><div className="relative h-36 bg-secondary/70"><div className="absolute inset-0 flex items-center justify-center text-primary/50"><Sparkles className="size-8" /></div><div className="absolute -bottom-7 left-5 flex size-14 items-center justify-center rounded-full border-4 border-card bg-primary text-xl font-semibold text-primary-foreground">{form.business.trim().charAt(0) || "Y"}</div></div><div className="px-5 pb-5 pt-10"><div className="flex items-start justify-between gap-2"><div><p className="font-serif text-xl">{form.business || "Your business name"}</p><p className="mt-1 text-xs text-muted-foreground">{form.category || "Service category"}</p></div>{published && <span className="inline-flex items-center gap-1 rounded-full bg-olive/10 px-2 py-1 text-[10px] font-medium text-olive"><Globe2 className="size-3" /> Published</span>}</div><p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3.5" />{form.city || "Your location"}{form.serviceArea ? ` · serves ${form.serviceArea}` : ""}</p><p className="mt-4 line-clamp-3 text-sm leading-5 text-muted-foreground">{form.about || "Your introduction will appear here. Share your approach and the kind of work you love doing."}</p><div className="mt-4 border-t border-border pt-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Starting price</p><p className="mt-1 font-semibold">{form.planPrice && Number(form.planPrice) > 0 ? formatRupees(Number(form.planPrice)) : "Add a service plan"}</p><p className="mt-2 text-xs text-muted-foreground">{form.planName || "Plan name"}</p></div><div className={`mt-4 flex items-center gap-2 border-t border-border pt-4 text-xs ${isVendorVerified ? "font-medium text-olive" : "text-muted-foreground"}`}><BadgeCheck className={`size-4 ${isVendorVerified ? "text-olive" : "text-muted-foreground"}`} /> {isVendorVerified ? "Verified vendor badge" : vendorVerificationStatus === "PENDING_REVIEW" ? "Verification under review" : isPhoneVerified ? "Phone verified · Badge pending" : "Verification not completed"}</div><Button type="button" variant="outline" className="mt-4 w-full" asChild><a href="/vendor/profile"><Eye className="size-4" /> Preview profile</a></Button></div></div>
               <div className="border border-border bg-secondary/35 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-primary">Ready to publish?</p><p className="mt-2 text-sm leading-5 text-muted-foreground">At minimum, add your business contact, a service area and one priced service plan. Verification can be completed separately.</p><div className="mt-3 space-y-2">{(["business", "services", "plans"] as const).map((id) => { const label = steps.find((step) => step.id === id)?.label; return <p key={id} className="flex items-center gap-2 text-xs"><span className={`flex size-4 items-center justify-center rounded-full ${complete[id] ? "bg-olive text-white" : "border border-border text-muted-foreground"}`}>{complete[id] ? <Check className="size-3" /> : <span className="size-1 rounded-full bg-current" />}</span>{label}</p>; })}</div><button type="button" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary" onClick={publishProfile}>Review publishing requirements <ChevronRight className="size-3.5" /></button></div>
               <p className="flex items-start gap-2 px-1 text-[11px] leading-4 text-muted-foreground">
                 <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />{" "}
