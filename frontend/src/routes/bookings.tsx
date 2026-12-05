@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarCheck2, Check, CreditCard, Star, X } from "lucide-react";
+import { CalendarCheck2, Check, MessageCircle, Send, Star, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { BookingPaymentPanel } from "@/components/marketplace/booking-payment-panel";
 import { SiteFooter, SiteHeader } from "@/components/marketplace/shared";
 import { useAuth } from "@/hooks/use-auth";
-import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
-import { formatMinorInr, workflowApi, type BookingDto } from "@/lib/workflow-api";
+import { formatMinorInr, workflowApi, type BookingDto, type EnquiryDto } from "@/lib/workflow-api";
 
 export const Route = createFileRoute("/bookings")({
   head: () => ({
@@ -27,6 +28,31 @@ function BookingsPage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [actionNotice, setActionNotice] = useState("");
   const [reviewBookingId, setReviewBookingId] = useState<string | null>(null);
+  const [quoteEnquiryId, setQuoteEnquiryId] = useState<string | null>(null);
+  const [quotePolicy, setQuotePolicy] = useState<"FLEXIBLE" | "MODERATE" | "STRICT">("MODERATE");
+  const [sendingQuote, setSendingQuote] = useState(false);
+
+  const isVendor = Boolean(user?.roles?.some((r) => String(r).toUpperCase() === "VENDOR"));
+
+  const enquiriesQuery = useQuery({
+    queryKey: ["enquiries", isVendor],
+    queryFn: async () => {
+      const consumerRes = await workflowApi.listConsumerEnquiries();
+      if (!isVendor) return consumerRes;
+      try {
+        const vendorRes = await workflowApi.listVendorEnquiries();
+        const byId = new Map<string, EnquiryDto>();
+        for (const item of [...consumerRes.items, ...vendorRes.items]) {
+          byId.set(item.id, item);
+        }
+        return { items: Array.from(byId.values()) };
+      } catch {
+        return consumerRes;
+      }
+    },
+    enabled: isAuthenticated,
+    retry: false,
+  });
 
   const quotationsQuery = useQuery({
     queryKey: ["quotations"],
@@ -34,8 +60,6 @@ function BookingsPage() {
     enabled: isAuthenticated,
     retry: false,
   });
-
-  const isVendor = Boolean(user?.roles?.includes("VENDOR"));
 
   const bookingsQuery = useQuery({
     queryKey: ["bookings", isVendor],
@@ -62,42 +86,13 @@ function BookingsPage() {
     try {
       await fn();
       setActionNotice(successMessage);
-      await queryClient.invalidateQueries({ queryKey: ["quotations"] });
-      await queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["enquiries"] }),
+        queryClient.invalidateQueries({ queryKey: ["quotations"] }),
+        queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+      ]);
     } catch (err) {
       setActionNotice(err instanceof Error ? err.message : "Action failed.");
-    }
-  }
-
-  async function handlePay(booking: BookingDto, kind: "advance" | "balance") {
-    setActionNotice("");
-    try {
-      const order =
-        kind === "advance"
-          ? await workflowApi.initiateAdvancePayment(booking.id)
-          : await workflowApi.initiateBalancePayment(booking.id);
-
-      if (order.provider === "razorpay" && order.metadata?.keyId && order.metadata?.orderId) {
-        const result = await openRazorpayCheckout({
-          keyId: order.metadata.keyId,
-          orderId: order.metadata.orderId,
-          amountMinor: order.amountMinor,
-          currency: order.currency,
-          bookingReference: booking.bookingReference,
-          ...(user ? { prefill: { name: user.name, email: user.email } } : {}),
-        });
-        await workflowApi.verifyRazorpayPayment(result);
-        setActionNotice("Payment verified via Razorpay!");
-      } else {
-        setActionNotice(
-          kind === "advance"
-            ? "Advance payment order created."
-            : "Balance payment order created."
-        );
-      }
-      await queryClient.invalidateQueries({ queryKey: ["bookings"] });
-    } catch (err) {
-      setActionNotice(err instanceof Error ? err.message : "Payment failed.");
     }
   }
 
@@ -131,6 +126,55 @@ function BookingsPage() {
     });
   }
 
+  async function handleCreateAndSendQuote(event: FormEvent<HTMLFormElement>, enquiry: EnquiryDto) {
+    event.preventDefault();
+    setActionNotice("");
+    const fd = new FormData(event.currentTarget);
+    const title = String(fd.get("title") ?? "").trim();
+    const totalInr = Number(fd.get("totalInr") ?? 0);
+    const advanceInr = Number(fd.get("advanceInr") ?? 0);
+    const serviceRequirements = String(fd.get("serviceRequirements") ?? "").trim();
+
+    if (title.length < 3 || serviceRequirements.length < 10 || totalInr <= 0 || advanceInr <= 0 || advanceInr > totalInr) {
+      setActionNotice("Enter a valid quote title, requirements (10+ chars), total price, and advance amount.");
+      return;
+    }
+
+    setSendingQuote(true);
+    try {
+      const draft = await workflowApi.createQuotation(enquiry.id, {
+        ...(enquiry.serviceId ? { serviceId: enquiry.serviceId } : {}),
+        title,
+        serviceRequirements,
+        eventStartAt: enquiry.eventStartAt,
+        eventLocation: enquiry.eventLocation || enquiry.eventCity,
+        eventCity: enquiry.eventCity,
+        eventState: enquiry.eventState,
+        items: [
+          {
+            title,
+            quantity: 1,
+            unitPriceMinor: Math.round(totalInr * 100),
+          },
+        ],
+        requiredAdvanceMinor: Math.round(advanceInr * 100),
+        cancellationPolicy: quotePolicy,
+      });
+      await workflowApi.sendQuotation(draft.id);
+      setQuoteEnquiryId(null);
+      setActionNotice("Quotation sent to client!");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["enquiries"] }),
+        queryClient.invalidateQueries({ queryKey: ["quotations"] }),
+      ]);
+    } catch (err) {
+      setActionNotice(err instanceof Error ? err.message : "Could not send quotation.");
+    } finally {
+      setSendingQuote(false);
+    }
+  }
+
+  const enquiries = enquiriesQuery.data?.items ?? [];
   const quotations = quotationsQuery.data?.items ?? [];
   const bookings = bookingsQuery.data?.items ?? [];
 
@@ -163,6 +207,99 @@ function BookingsPage() {
         ) : (
           <div className="space-y-10">
             <section>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-serif text-2xl">Booking Requests</h2>
+                <Button variant="outline" size="sm" asChild><Link to="/explore">Find vendors</Link></Button>
+              </div>
+              {enquiries.length === 0 ? (
+                <p className="mt-3 text-sm text-muted-foreground">No booking requests yet.</p>
+              ) : (
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  {enquiries.map((enq) => {
+                    const isMine = enq.consumerId === user?.id;
+                    const active = ["OPEN", "IN_DISCUSSION"].includes(enq.status);
+                    return (
+                      <article key={enq.id} className="border border-border bg-card p-5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-primary">{enq.status}</p>
+                            <h3 className="mt-1 font-serif text-xl">{enq.eventType}</h3>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {isMine ? enq.vendor?.businessName || "Vendor" : enq.consumer?.name || "Client"} · {new Date(enq.eventStartAt).toLocaleDateString("en-IN")} · {enq.eventCity}
+                            </p>
+                          </div>
+                          {enq.budgetMinor ? (
+                            <span className="shrink-0 text-sm font-semibold">{formatMinorInr(enq.budgetMinor)}</span>
+                          ) : null}
+                        </div>
+                        <p className="mt-3 line-clamp-2 text-xs text-muted-foreground">{enq.requirements}</p>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <Button size="sm" variant="outline" asChild>
+                            <Link to="/messages"><MessageCircle className="size-3.5" /> Messages</Link>
+                          </Button>
+                          {!isMine && active && (
+                            <>
+                              <Button size="sm" onClick={() => setQuoteEnquiryId(quoteEnquiryId === enq.id ? null : enq.id)}>
+                                <Send className="size-3.5" /> Send quote
+                              </Button>
+                              <Button size="sm" variant="ghost" onClick={() => void runAction(() => workflowApi.declineEnquiry(enq.id), "Booking request declined.")}>
+                                Decline
+                              </Button>
+                            </>
+                          )}
+                          {isMine && active && (
+                            <Button size="sm" variant="ghost" onClick={() => void runAction(() => workflowApi.cancelEnquiry(enq.id), "Booking request cancelled.")}>
+                              Cancel request
+                            </Button>
+                          )}
+                        </div>
+                        {quoteEnquiryId === enq.id && (
+                          <form className="mt-4 space-y-3 border-t border-border pt-4" onSubmit={(e) => void handleCreateAndSendQuote(e, enq)}>
+                            <div className="space-y-1">
+                              <Label htmlFor={`q-title-${enq.id}`}>Quote title</Label>
+                              <Input id={`q-title-${enq.id}`} name="title" defaultValue={`${enq.eventType} Package`} required />
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <div className="space-y-1">
+                                <Label htmlFor={`q-total-${enq.id}`}>Total amount (INR)</Label>
+                                <Input id={`q-total-${enq.id}`} name="totalInr" type="number" min={500} required />
+                              </div>
+                              <div className="space-y-1">
+                                <Label htmlFor={`q-adv-${enq.id}`}>Advance required (INR)</Label>
+                                <Input id={`q-adv-${enq.id}`} name="advanceInr" type="number" min={100} required />
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <Label>Cancellation policy</Label>
+                              <Select value={quotePolicy} onValueChange={(v) => setQuotePolicy(v as "FLEXIBLE" | "MODERATE" | "STRICT")}>
+                                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="FLEXIBLE">Flexible</SelectItem>
+                                  <SelectItem value="MODERATE">Moderate</SelectItem>
+                                  <SelectItem value="STRICT">Strict</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor={`q-req-${enq.id}`}>Service deliverables</Label>
+                              <Textarea id={`q-req-${enq.id}`} name="serviceRequirements" rows={2} minLength={10} defaultValue={enq.requirements} required />
+                            </div>
+                            <div className="flex gap-2">
+                              <Button type="submit" size="sm" disabled={sendingQuote}>
+                                {sendingQuote ? "Sending..." : "Create & send quote"}
+                              </Button>
+                              <Button type="button" size="sm" variant="ghost" onClick={() => setQuoteEnquiryId(null)}>Cancel</Button>
+                            </div>
+                          </form>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <section>
               <h2 className="font-serif text-2xl">Quotations</h2>
               {quotations.length === 0 ? (
                 <p className="mt-3 text-sm text-muted-foreground">No quotations yet.</p>
@@ -183,10 +320,17 @@ function BookingsPage() {
                       <p className="mt-3 text-xs text-muted-foreground">
                         Advance: {formatMinorInr(q.requiredAdvanceMinor)} · Policy: {q.cancellationPolicy}
                       </p>
-                      {q.status === "SENT" && (
+                      {q.status === "DRAFT" && isVendor && (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <Button size="sm" onClick={() => void runAction(() => workflowApi.sendQuotation(q.id), "Quotation sent to client.")}>
+                            <Send className="size-3.5" /> Send quote to client
+                          </Button>
+                        </div>
+                      )}
+                      {q.status === "SENT" && (!isVendor || q.consumer?.id === user?.id) && (
                         <div className="mt-4 flex flex-wrap gap-2">
                           <Button size="sm" onClick={() => void runAction(() => workflowApi.acceptQuotation(q.id), "Quotation accepted and booking created.")}>
-                            <Check className="size-3.5" /> Accept
+                            <Check className="size-3.5" /> Accept & book
                           </Button>
                           <Button size="sm" variant="outline" onClick={() => void runAction(() => workflowApi.rejectQuotation(q.id), "Quotation declined.")}>
                             <X className="size-3.5" /> Decline
@@ -236,16 +380,6 @@ function BookingsPage() {
                               <Button size="sm" variant="outline" onClick={() => void runAction(() => workflowApi.rejectBooking(b.id), "Booking rejected.")}>Reject</Button>
                             </>
                           )}
-                          {isConsumer && b.status === "AWAITING_PAYMENT" && (
-                            <Button size="sm" onClick={() => void handlePay(b, "advance")}>
-                              <CreditCard className="size-3.5" /> Pay advance ({formatMinorInr(b.requiredAdvanceMinor)})
-                            </Button>
-                          )}
-                          {isConsumer && (b.status === "CONFIRMED" || b.status === "IN_PROGRESS") && b.paidAmountMinor < b.totalAmountMinor && (
-                            <Button size="sm" variant="outline" onClick={() => void handlePay(b, "balance")}>
-                              <CreditCard className="size-3.5" /> Pay remaining balance
-                            </Button>
-                          )}
                           {!isConsumer && b.status === "CONFIRMED" && (
                             <Button size="sm" onClick={() => void runAction(() => workflowApi.markDelivered(b.id), "Marked as delivered.")}>Mark delivered</Button>
                           )}
@@ -261,6 +395,13 @@ function BookingsPage() {
                             </Button>
                           )}
                         </div>
+
+                        <BookingPaymentPanel
+                          booking={b}
+                          isConsumer={isConsumer}
+                          user={user}
+                          onStatusMessage={setActionNotice}
+                        />
 
                         {reviewBookingId === b.id && (
                           <form className="mt-4 space-y-3 border-t border-border pt-4" onSubmit={submitReview}>

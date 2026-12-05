@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, BadgeCheck, Heart, MapPin, MessageCircle, Star } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CalendarCheck2, Heart, MapPin, MessageCircle, Star } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { SiteFooter, SiteHeader } from "@/components/marketplace/shared";
 import { useAuth } from "@/hooks/use-auth";
@@ -35,11 +37,14 @@ export const Route = createFileRoute("/vendors/$vendorId")({
 function VendorProfilePage() {
   const { vendorId } = Route.useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
   const [saved, setSaved] = useState(false);
   const [showEnquiryForm, setShowEnquiryForm] = useState(false);
+  const [selectedServiceId, setSelectedServiceId] = useState<string>("");
   const [enquiryNotice, setEnquiryNotice] = useState("");
   const [submittingEnquiry, setSubmittingEnquiry] = useState(false);
+  const [bookingSent, setBookingSent] = useState(false);
   const staticFallback = vendors.find((item) => item.id === vendorId);
 
   const profileQuery = useQuery({
@@ -96,16 +101,19 @@ function VendorProfilePage() {
       return;
     }
     if (!liveVendorId) {
-      setEnquiryNotice("This is a sample vendor preview. Connect the backend to send live enquiries.");
+      setEnquiryNotice("This is a sample vendor preview. Select a live vendor from Explore to submit a booking request.");
       return;
     }
     const fd = new FormData(event.currentTarget);
     const eventType = String(fd.get("eventType") ?? "").trim();
     const eventDate = String(fd.get("eventDate") ?? "").trim();
+    const eventLocation = String(fd.get("eventLocation") ?? "").trim();
     const eventCity = String(fd.get("eventCity") ?? "").trim();
+    const eventState = String(fd.get("eventState") ?? "").trim() || profileQuery.data?.state || eventCity;
+    const budgetRaw = String(fd.get("budgetInr") ?? "").trim();
     const requirements = String(fd.get("requirements") ?? "").trim();
-    if (!eventType || !eventDate || !eventCity || !requirements) {
-      setEnquiryNotice("Please complete all enquiry fields.");
+    if (!eventType || !eventDate || !eventLocation || !eventCity || !requirements) {
+      setEnquiryNotice("Please complete all required booking fields.");
       return;
     }
     if (requirements.length < 10) {
@@ -117,25 +125,46 @@ function VendorProfilePage() {
       setEnquiryNotice("Please choose a future event date.");
       return;
     }
+    const parsedBudget = Number(budgetRaw);
+    const budgetMinor =
+      budgetRaw && Number.isFinite(parsedBudget) && parsedBudget > 0
+        ? Math.round(parsedBudget * 100)
+        : undefined;
 
     setSubmittingEnquiry(true);
     try {
       const enquiry = await workflowApi.createEnquiry({
         vendorId: liveVendorId,
+        ...(selectedServiceId && selectedServiceId !== "general" ? { serviceId: selectedServiceId } : {}),
         eventType,
-        eventStartAt: new Date(`${eventDate}T10:00:00Z`).toISOString(),
-        eventLocation: eventCity,
+        eventStartAt: startDate.toISOString(),
+        eventLocation,
         eventCity,
-        eventState: profileQuery.data?.state || eventCity,
+        eventState,
         requirements,
+        ...(budgetMinor ? { budgetMinor } : {}),
       });
       await workflowApi.getOrCreateConversation(enquiry.id);
-      await navigate({ to: "/messages" });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["enquiries"] }),
+        queryClient.invalidateQueries({ queryKey: ["conversations"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "consumer"] }),
+      ]);
+      setBookingSent(true);
+      setShowEnquiryForm(false);
+      toast.success("Booking request sent! Track it in Bookings or chat in Messages.", { duration: 4000 });
     } catch (err) {
-      setEnquiryNotice(err instanceof Error ? err.message : "Could not send enquiry.");
+      setEnquiryNotice(err instanceof Error ? err.message : "Could not send booking request.");
     } finally {
       setSubmittingEnquiry(false);
     }
+  }
+
+  function startServiceBooking(serviceId?: string) {
+    if (serviceId) setSelectedServiceId(serviceId);
+    setBookingSent(false);
+    setShowEnquiryForm(true);
+    document.getElementById("booking-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   const [cover, detail, final] = vendor.gallery;
@@ -182,24 +211,84 @@ function VendorProfilePage() {
             </section>
 
             <section className="py-7">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Ways we can help</p><h2 className="mt-1 font-serif text-2xl">Services & starting prices</h2></div><p className="text-xs text-muted-foreground">Final quotes depend on your plans.</p></div>
-              <div className="mt-4 divide-y divide-border border-y border-border">{vendor.services.map((service) => <div key={service.name} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-medium">{service.name}</h3><p className="mt-1 text-sm text-muted-foreground">{service.detail}</p></div><span className="shrink-0 text-sm font-semibold">{service.price}</span></div>)}</div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Ways we can help</p><h2 className="mt-1 font-serif text-2xl">Services & starting prices</h2></div><p className="text-xs text-muted-foreground">Select a package to request booking & quote.</p></div>
+              <div className="mt-4 divide-y divide-border border-y border-border">
+                {profileQuery.data?.services?.length ? (
+                  profileQuery.data.services.map((service) => (
+                    <div key={service.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <h3 className="font-medium">{service.name}</h3>
+                        <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3">
+                        <span className="text-sm font-semibold">From {formatRupees(Math.round(service.startingPriceMinor / 100))}</span>
+                        <Button type="button" size="sm" variant="outline" onClick={() => startServiceBooking(service.id)}>
+                          Book
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  vendor.services.map((service) => (
+                    <div key={service.name} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <h3 className="font-medium">{service.name}</h3>
+                        <p className="mt-1 text-sm text-muted-foreground">{service.detail}</p>
+                      </div>
+                      <span className="shrink-0 text-sm font-semibold">{service.price}</span>
+                    </div>
+                  ))
+                )}
+              </div>
             </section>
           </div>
 
-          <aside className="lg:sticky lg:top-24 lg:self-start">
+          <aside id="booking-panel" className="lg:sticky lg:top-24 lg:self-start">
             <div className="border border-border bg-card p-5 shadow-marketplace sm:p-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Make an enquiry</p>
-              <p className="mt-2 font-serif text-2xl">Start a conversation.</p>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">Share a few details about your day. You can review a quote before deciding.</p>
-              <div className="my-5 border-y border-border py-4"><span className="text-xs text-muted-foreground">Starting from</span><p className="mt-1 text-2xl font-semibold">{formatRupees(vendor.price)}</p><p className="mt-1 text-xs text-muted-foreground">Every celebration is different.</p></div>
-              {vendor.available ? <span className="mb-4 inline-flex items-center gap-2 text-sm text-olive"><span className="size-2 rounded-full bg-success" /> Open to enquiries</span> : <span className="mb-4 inline-flex items-center gap-2 text-sm text-muted-foreground">Availability is limited</span>}
-              {!showEnquiryForm ? (
-                <Button type="button" className="h-11 w-full" onClick={() => setShowEnquiryForm(true)}>
-                  Contact vendor <MessageCircle className="size-4" />
-                </Button>
+              <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Book this vendor</p>
+              <p className="mt-2 font-serif text-2xl">Request booking & quote.</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">Share your event details to receive an itemized quote and confirm your booking with protected advance payment.</p>
+              <div className="my-5 border-y border-border py-4"><span className="text-xs text-muted-foreground">Starting from</span><p className="mt-1 text-2xl font-semibold">{formatRupees(vendor.price)}</p><p className="mt-1 text-xs text-muted-foreground">Final price confirmed in your quotation.</p></div>
+              {vendor.available ? <span className="mb-4 inline-flex items-center gap-2 text-sm text-olive"><span className="size-2 rounded-full bg-success" /> Open to bookings & enquiries</span> : <span className="mb-4 inline-flex items-center gap-2 text-sm text-muted-foreground">Availability is limited</span>}
+              {bookingSent ? (
+                <div className="space-y-3 border-t border-border pt-4">
+                  <p className="text-sm font-medium text-foreground">Booking request sent to {vendor.name}.</p>
+                  <p className="text-xs text-muted-foreground">You can chat directly with the vendor or review quotes and payment status in Bookings.</p>
+                  <div className="grid gap-2">
+                    <Button className="w-full" asChild>
+                      <Link to="/bookings"><CalendarCheck2 className="size-4" /> View in Bookings</Link>
+                    </Button>
+                    <Button variant="outline" className="w-full" asChild>
+                      <Link to="/messages"><MessageCircle className="size-4" /> Open Messages</Link>
+                    </Button>
+                  </div>
+                </div>
+              ) : !showEnquiryForm ? (
+                <div className="space-y-2.5">
+                  <Button type="button" className="h-11 w-full" onClick={() => setShowEnquiryForm(true)}>
+                    <CalendarCheck2 className="size-4" /> Request booking / quote
+                  </Button>
+                </div>
               ) : (
                 <form className="space-y-3 border-t border-border pt-4" onSubmit={(e) => void submitEnquiry(e)}>
+                  {profileQuery.data?.services?.length ? (
+                    <div className="space-y-1">
+                      <Label>Service package</Label>
+                      <Select value={selectedServiceId || "general"} onValueChange={setSelectedServiceId}>
+                        <SelectTrigger className="h-10">
+                          <SelectValue placeholder="Choose a package (optional)" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="general">Custom / General event package</SelectItem>
+                          {profileQuery.data.services.map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {s.name} ({formatRupees(Math.round(s.startingPriceMinor / 100))})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : null}
                   <div className="space-y-1">
                     <Label htmlFor="enq-type">Event type</Label>
                     <Input id="enq-type" name="eventType" placeholder="Wedding, Reception, Corporate" required />
@@ -215,20 +304,34 @@ function VendorProfilePage() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="enq-city">City</Label>
-                    <Input id="enq-city" name="eventCity" placeholder="Mumbai" required />
+                    <Label htmlFor="enq-location">Venue / Location</Label>
+                    <Input id="enq-location" name="eventLocation" placeholder="Hotel Taj Lands End, Bandra" required />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="enq-city">City</Label>
+                      <Input id="enq-city" name="eventCity" defaultValue={profileQuery.data?.city || ""} placeholder="Mumbai" required />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="enq-state">State</Label>
+                      <Input id="enq-state" name="eventState" defaultValue={profileQuery.data?.state || ""} placeholder="Maharashtra" required />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="enq-budget">Estimated budget (INR, optional)</Label>
+                    <Input id="enq-budget" name="budgetInr" type="number" min={500} step={500} placeholder="e.g. 50000" />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="enq-req">Requirements</Label>
-                    <Textarea id="enq-req" name="requirements" rows={3} minLength={10} placeholder="Tell the vendor what you need (at least 10 characters)…" required />
+                    <Textarea id="enq-req" name="requirements" rows={3} minLength={10} placeholder="Share guest count, timings, and what you need (at least 10 characters)…" required />
                   </div>
                   {enquiryNotice && <p className="text-xs text-destructive">{enquiryNotice}</p>}
                   <Button type="submit" className="h-10 w-full" disabled={submittingEnquiry}>
-                    {submittingEnquiry ? "Sending..." : "Send enquiry"}
+                    {submittingEnquiry ? "Sending request..." : "Send booking request"}
                   </Button>
                 </form>
               )}
-              <p className="mt-3 text-center text-xs text-muted-foreground">No event plan needed to get started.</p>
+              <p className="mt-3 text-center text-xs text-muted-foreground">1. Request · 2. Review quote · 3. Confirm & pay advance</p>
             </div>
             <p className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground"><BadgeCheck className="size-4 text-olive" /> You choose whether to move forward.</p>
           </aside>
