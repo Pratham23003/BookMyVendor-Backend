@@ -1,9 +1,12 @@
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { SiteFooter, SiteHeader } from "@/components/marketplace/shared";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SiteFooter, SiteHeader, TablePagination } from "@/components/marketplace/shared";
 import { useAuth } from "@/hooks/use-auth";
 import { ApiClientError } from "@/lib/api-client";
 import { formatMinorInr, workflowApi } from "@/lib/workflow-api";
@@ -22,6 +25,14 @@ function DashboardPage() {
   const queryClient = useQueryClient();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const isVendor = Boolean(user?.roles?.includes("VENDOR"));
+  const [notifSearch, setNotifSearch] = useState("");
+  const [notifFilter, setNotifFilter] = useState<"ALL" | "UNREAD" | "READ">("ALL");
+  const [notifPage, setNotifPage] = useState(1);
+  const [notifLimit, setNotifLimit] = useState(10);
+
+  useEffect(() => {
+    setNotifPage(1);
+  }, [notifFilter, notifSearch]);
 
   const consumerQuery = useQuery({
     queryKey: ["dashboard", "consumer"],
@@ -47,9 +58,15 @@ function DashboardPage() {
   });
 
   const notificationsQuery = useQuery({
-    queryKey: ["notifications"],
-    queryFn: () => workflowApi.listNotifications(),
+    queryKey: ["notifications", notifPage, notifLimit, notifFilter],
+    queryFn: () =>
+      workflowApi.listNotifications({
+        page: notifPage,
+        limit: notifLimit,
+        ...(notifFilter === "UNREAD" ? { unreadOnly: true } : {}),
+      }),
     enabled: isAuthenticated,
+    placeholderData: (prev) => prev,
     retry: false,
   });
 
@@ -107,7 +124,7 @@ function DashboardPage() {
             )}
 
             <section className="border border-border bg-card p-6">
-              <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
                 <h2 className="inline-flex items-center gap-2 font-serif text-2xl">
                   <Bell className="size-5 text-primary" /> Notifications ({notificationsQuery.data?.unreadCount ?? 0} unread)
                 </h2>
@@ -115,11 +132,55 @@ function DashboardPage() {
                   <CheckCheck className="size-4" /> Mark all read
                 </Button>
               </div>
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={notifSearch}
+                    onChange={(e) => setNotifSearch(e.target.value)}
+                    placeholder="Search notifications by title or message..."
+                    className="pl-9 pr-8"
+                    aria-label="Search notifications"
+                  />
+                  {notifSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setNotifSearch("")}
+                      aria-label="Clear notification search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  )}
+                </div>
+                <Select value={notifFilter} onValueChange={(v) => setNotifFilter(v as typeof notifFilter)}>
+                  <SelectTrigger className="h-9 w-[150px]" aria-label="Filter notifications by read status">
+                    <SelectValue placeholder="All" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All</SelectItem>
+                    <SelectItem value="UNREAD">Unread</SelectItem>
+                    <SelectItem value="READ">Read</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="mt-4 divide-y divide-border">
-                {(notificationsQuery.data?.items ?? []).length === 0 ? (
-                  <p className="py-4 text-sm text-muted-foreground">No notifications yet.</p>
-                ) : (
-                  (notificationsQuery.data?.items ?? []).slice(0, 10).map((n) => (
+                {(() => {
+                  const rawNotifications = notificationsQuery.data?.items ?? [];
+                  const q = notifSearch.trim().toLowerCase();
+                  const filteredNotifications = rawNotifications.filter((n) => {
+                    if (notifFilter === "UNREAD" && n.isRead) return false;
+                    if (notifFilter === "READ" && !n.isRead) return false;
+                    if (!q) return true;
+                    return `${n.title} ${n.body}`.toLowerCase().includes(q);
+                  });
+                  if (rawNotifications.length === 0) {
+                    return <p className="py-4 text-sm text-muted-foreground">No notifications yet.</p>;
+                  }
+                  if (filteredNotifications.length === 0) {
+                    return <p className="py-4 text-sm text-muted-foreground">No notifications match this page or filter.</p>;
+                  }
+                  return filteredNotifications.map((n) => (
                     <div key={n.id} className="flex items-start justify-between gap-4 py-3">
                       <div>
                         <p className="text-sm font-medium">{n.title}</p>
@@ -127,9 +188,25 @@ function DashboardPage() {
                       </div>
                       <span className="text-[11px] text-muted-foreground">{n.isRead ? "Read" : "Unread"}</span>
                     </div>
-                  ))
-                )}
+                  ));
+                })()}
               </div>
+              {notificationsQuery.data && (notificationsQuery.data.pagination?.total ?? notificationsQuery.data.items.length) > 0 && (
+                <div className="mt-4 -mx-6 -mb-6">
+                  <TablePagination
+                    page={notificationsQuery.data.pagination?.page ?? notifPage}
+                    totalPages={notificationsQuery.data.pagination?.totalPages ?? 1}
+                    totalItems={notificationsQuery.data.pagination?.total ?? notificationsQuery.data.items.length}
+                    limit={notifLimit}
+                    isFetching={notificationsQuery.isFetching}
+                    onPageChange={setNotifPage}
+                    onLimitChange={(nextLimit) => {
+                      setNotifLimit(nextLimit);
+                      setNotifPage(1);
+                    }}
+                  />
+                </div>
+              )}
             </section>
           </div>
         )}

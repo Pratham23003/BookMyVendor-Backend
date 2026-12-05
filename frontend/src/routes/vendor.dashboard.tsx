@@ -314,8 +314,11 @@ function VendorDashboard() {
               <Link to="/messages" className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted">
                 <MessageCircle className="size-4 text-primary" /> Client Messages
               </Link>
+              <Link to="/bookings" className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <BriefcaseBusiness className="size-4 text-primary" /> Enquiries &amp; Bookings
+              </Link>
               <Link to="/dashboard" className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-                <BriefcaseBusiness className="size-4 text-primary" /> Enquiries & Bookings
+                <BadgeCheck className="size-4 text-primary" /> Studio Summary
               </Link>
             </div>
           </div>

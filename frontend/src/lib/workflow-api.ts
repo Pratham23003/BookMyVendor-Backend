@@ -179,6 +179,42 @@ export type VendorDashboardDto = {
   };
 };
 
+export type PaginationDto = {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+};
+
+export type NotificationPaginationDto = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+};
+
+export type ListPageParams = {
+  page?: number;
+  limit?: number;
+  status?: string;
+  role?: "all" | "consumer" | "vendor";
+  unreadOnly?: boolean;
+};
+
+function toQueryString(params?: ListPageParams): string {
+  if (!params) return "";
+  const search = new URLSearchParams();
+  if (params.page !== undefined) search.set("page", String(params.page));
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.status) search.set("status", params.status);
+  if (params.role) search.set("role", params.role);
+  if (params.unreadOnly !== undefined) search.set("unreadOnly", String(params.unreadOnly));
+  const qs = search.toString();
+  return qs ? `?${qs}` : "";
+}
+
 export function formatMinorInr(amountMinor: number): string {
   return `₹${Math.round(amountMinor / 100).toLocaleString("en-IN")}`;
 }
@@ -201,11 +237,15 @@ export const workflowApi = {
       body: JSON.stringify(input),
     });
   },
-  listConsumerEnquiries() {
-    return apiV1<{ items: EnquiryDto[] }>("/enquiries/me");
+  listConsumerEnquiries(params?: { page?: number; limit?: number; status?: string }) {
+    return apiV1<{ items: EnquiryDto[]; pagination?: PaginationDto }>(
+      `/enquiries/me${toQueryString(params)}`
+    );
   },
-  listVendorEnquiries() {
-    return apiV1<{ items: EnquiryDto[] }>("/vendors/me/enquiries");
+  listVendorEnquiries(params?: { page?: number; limit?: number; status?: string }) {
+    return apiV1<{ items: EnquiryDto[]; pagination?: PaginationDto }>(
+      `/vendors/me/enquiries${toQueryString(params)}`
+    );
   },
   cancelEnquiry(enquiryId: string, reason?: string) {
     return apiV1<EnquiryDto>(`/enquiries/${encodeURIComponent(enquiryId)}/cancel`, {
@@ -254,8 +294,15 @@ export const workflowApi = {
     });
   },
 
-  listQuotations() {
-    return apiV1<{ items: QuotationDto[] }>("/quotations/me");
+  listQuotations(params?: {
+    page?: number;
+    limit?: number;
+    role?: "all" | "consumer" | "vendor";
+    status?: string;
+  }) {
+    return apiV1<{ items: QuotationDto[]; pagination?: PaginationDto }>(
+      `/quotations/me${toQueryString(params)}`
+    );
   },
   acceptQuotation(quotationId: string) {
     return apiV1<Record<string, unknown>>(
@@ -270,11 +317,15 @@ export const workflowApi = {
     });
   },
 
-  listBookings() {
-    return apiV1<{ items: BookingDto[] }>("/bookings/me");
+  listBookings(params?: { page?: number; limit?: number; status?: string }) {
+    return apiV1<{ items: BookingDto[]; pagination?: PaginationDto }>(
+      `/bookings/me${toQueryString(params)}`
+    );
   },
-  listVendorBookings() {
-    return apiV1<{ items: BookingDto[] }>("/vendors/me/bookings");
+  listVendorBookings(params?: { page?: number; limit?: number; status?: string }) {
+    return apiV1<{ items: BookingDto[]; pagination?: PaginationDto }>(
+      `/vendors/me/bookings${toQueryString(params)}`
+    );
   },
   approveBooking(bookingId: string) {
     return apiV1<BookingDto>(`/bookings/${encodeURIComponent(bookingId)}/approve`, {
@@ -346,8 +397,12 @@ export const workflowApi = {
     );
   },
 
-  listNotifications() {
-    return apiV1<{ items: NotificationDto[]; unreadCount: number }>("/notifications");
+  listNotifications(params?: { page?: number; limit?: number; unreadOnly?: boolean }) {
+    return apiV1<{
+      items: NotificationDto[];
+      unreadCount: number;
+      pagination?: NotificationPaginationDto;
+    }>(`/notifications${toQueryString(params)}`);
   },
   markAllNotificationsRead() {
     return apiV1<Record<string, unknown>>("/notifications/read-all", {
