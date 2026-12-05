@@ -47,6 +47,26 @@ function ClientProfilePage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem("bookmyvendor-client-profile");
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<{
+          fullName: string;
+          phone: string;
+          city: string;
+          eventType: string;
+        }>;
+        if (saved.fullName) setFullName(saved.fullName);
+        if (saved.phone) setPhone(saved.phone);
+        if (saved.city) setCity(saved.city);
+        if (saved.eventType) setEventType(saved.eventType);
+      }
+    } catch {
+      /* Ignore storage errors */
+    }
+  }, []);
+
+  useEffect(() => {
     if (user) {
       if (user.name) setFullName(user.name);
       if (user.email) setEmail(user.email);
@@ -63,10 +83,18 @@ function ClientProfilePage() {
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
+    try {
+      localStorage.setItem(
+        "bookmyvendor-client-profile",
+        JSON.stringify({ fullName, phone, city, eventType }),
+      );
+    } catch {
+      /* Ignore storage errors */
+    }
     window.setTimeout(() => {
       setSaving(false);
       toast.success("Client profile details updated.");
-    }, 450);
+    }, 300);
   }
 
   return (

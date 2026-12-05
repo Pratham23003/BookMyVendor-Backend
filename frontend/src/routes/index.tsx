@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, BadgeCheck, Compass, FileCheck2, MessageCircle, Quote, Sparkles, Star } from "lucide-react";
 
@@ -7,6 +8,7 @@ import heroVideo from "@/assets/hero-reception.mp4";
 import { Button } from "@/components/ui/button";
 import { SearchPanel, SiteFooter, SiteHeader, TrustNote, VendorCard } from "@/components/marketplace/shared";
 import { useSession } from "@/hooks/use-session";
+import { mapDiscoveryVendorToCard, marketplaceApi } from "@/lib/marketplace-api";
 import { vendorCategories, vendors } from "@/lib/marketplace-data";
 
 export const Route = createFileRoute("/")({
@@ -25,6 +27,13 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   const { user, loading } = useSession();
+  const featuredQuery = useQuery({
+    queryKey: ["vendors", "home-featured"],
+    queryFn: () => marketplaceApi.listVendors({ limit: 6 }),
+    retry: false,
+  });
+  const liveVendors = featuredQuery.data?.items.map(mapDiscoveryVendorToCard) ?? [];
+  const featuredVendors = liveVendors.length > 0 ? liveVendors : vendors;
   return (
     <div>
       <SiteHeader />
@@ -74,7 +83,7 @@ function HomePage() {
               </Link>
             </div>
             <div className="mt-2 space-y-1">
-              {vendors
+              {featuredVendors
                 .filter((vendor) => vendor.available)
                 .slice(0, 4)
                 .map((vendor) => (
@@ -129,7 +138,7 @@ function HomePage() {
               <Button variant="outline" className="bg-card" asChild><Link to="/explore">Explore the marketplace <ArrowRight className="size-4" /></Link></Button>
             </div>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {vendors.slice(0, 3).map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}
+              {featuredVendors.slice(0, 3).map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}
             </div>
           </div>
         </section>

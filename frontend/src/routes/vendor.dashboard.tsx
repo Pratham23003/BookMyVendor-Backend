@@ -227,8 +227,20 @@ function VendorDashboard() {
   }
   function addPortfolio(files: FileList | null) {
     if (!files?.length) return;
-    const labels = Array.from(files).map((file) => file.name);
-    update("portfolio", [...form.portfolio, ...labels].slice(0, 6));
+    Array.from(files)
+      .slice(0, 6 - form.portfolio.length)
+      .forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = typeof reader.result === "string" ? reader.result : file.name;
+          setForm((current) => ({
+            ...current,
+            portfolio: [...current.portfolio, result].slice(0, 6),
+          }));
+          setSaved(false);
+        };
+        reader.readAsDataURL(file);
+      });
   }
 
   const progressLabel = progress === 100 ? "All set" : `${doneCount} of ${steps.length} sections ready`;
@@ -266,7 +278,8 @@ function VendorDashboard() {
         <div className="flex items-center gap-4"><BrandMark compact /><span className="hidden border-l border-border pl-4 text-sm text-muted-foreground sm:block">Vendor studio</span></div>
         <div className="flex items-center gap-2">
           <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex">
-            <span className="size-2 rounded-full bg-accent" /> Frontend preview
+            <span className={`size-2 rounded-full ${isAuthenticated ? "bg-olive" : "bg-accent"}`} />{" "}
+            {isAuthenticated ? "Synced with BookMyVendor" : "Frontend preview"}
           </span>
           <Button variant="ghost" size="sm" asChild>
             <Link to="/">
@@ -363,7 +376,12 @@ function VendorDashboard() {
             <aside className="space-y-4 xl:sticky xl:top-24">
               <div className="overflow-hidden border border-border bg-card shadow-marketplace"><div className="relative h-36 bg-secondary/70"><div className="absolute inset-0 flex items-center justify-center text-primary/50"><Sparkles className="size-8" /></div><div className="absolute -bottom-7 left-5 flex size-14 items-center justify-center rounded-full border-4 border-card bg-primary text-xl font-semibold text-primary-foreground">{form.business.trim().charAt(0) || "Y"}</div></div><div className="px-5 pb-5 pt-10"><div className="flex items-start justify-between gap-2"><div><p className="font-serif text-xl">{form.business || "Your business name"}</p><p className="mt-1 text-xs text-muted-foreground">{form.category || "Service category"}</p></div>{published && <span className="inline-flex items-center gap-1 rounded-full bg-olive/10 px-2 py-1 text-[10px] font-medium text-olive"><Globe2 className="size-3" /> Published</span>}</div><p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3.5" />{form.city || "Your location"}{form.serviceArea ? ` · serves ${form.serviceArea}` : ""}</p><p className="mt-4 line-clamp-3 text-sm leading-5 text-muted-foreground">{form.about || "Your introduction will appear here. Share your approach and the kind of work you love doing."}</p><div className="mt-4 border-t border-border pt-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Starting price</p><p className="mt-1 font-semibold">{form.planPrice && Number(form.planPrice) > 0 ? formatRupees(Number(form.planPrice)) : "Add a service plan"}</p><p className="mt-2 text-xs text-muted-foreground">{form.planName || "Plan name"}</p></div><div className="mt-4 flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground"><BadgeCheck className="size-4 text-muted-foreground" /> Verification not completed</div><Button type="button" variant="outline" className="mt-4 w-full" asChild><a href="/vendor/profile"><Eye className="size-4" /> Preview profile</a></Button></div></div>
               <div className="border border-border bg-secondary/35 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-primary">Ready to publish?</p><p className="mt-2 text-sm leading-5 text-muted-foreground">At minimum, add your business contact, a service area and one priced service plan. Verification can be completed separately.</p><div className="mt-3 space-y-2">{(["business", "services", "plans"] as const).map((id) => { const label = steps.find((step) => step.id === id)?.label; return <p key={id} className="flex items-center gap-2 text-xs"><span className={`flex size-4 items-center justify-center rounded-full ${complete[id] ? "bg-olive text-white" : "border border-border text-muted-foreground"}`}>{complete[id] ? <Check className="size-3" /> : <span className="size-1 rounded-full bg-current" />}</span>{label}</p>; })}</div><button type="button" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary" onClick={publishProfile}>Review publishing requirements <ChevronRight className="size-3.5" /></button></div>
-              <p className="flex items-start gap-2 px-1 text-[11px] leading-4 text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" /> Preview data is stored only in this browser. No vendor account, public listing, verification, or payment is created.</p>
+              <p className="flex items-start gap-2 px-1 text-[11px] leading-4 text-muted-foreground">
+                <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />{" "}
+                {isAuthenticated
+                  ? "Your studio changes sync with your BookMyVendor account when you publish."
+                  : "Preview data is stored only in this browser. Sign in to publish to BookMyVendor."}
+              </p>
             </aside>
           </div>
         </main>
