@@ -1,6 +1,10 @@
+const rawApiBase = import.meta.env["VITE_API_BASE_URL"] as string | undefined;
 export const API_BASE =
-  (import.meta.env["VITE_API_BASE_URL"] as string | undefined)?.replace(/\/+$/, "") ||
-  "http://localhost:5000";
+  rawApiBase !== undefined
+    ? rawApiBase.replace(/\/+$/, "")
+    : import.meta.env.DEV
+      ? "http://localhost:5000"
+      : "";
 
 export type AuthUser = {
   id: string;
