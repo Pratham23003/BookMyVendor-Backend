@@ -90,7 +90,7 @@ export const settlementsService = {
     return prisma.$transaction(async (tx) => {
       const previous = await settlementsRepository.ensurePlatformSettings(tx);
       const updated = await settlementsRepository.updatePlatformSettings(
-        input.commissionRateBps,
+        input,
         adminUserId,
         tx
       );
@@ -102,9 +102,13 @@ export const settlementsService = {
         targetId: updated.id,
         previousState: {
           commissionRateBps: previous.commissionRateBps,
+          vendorSecurityDepositMinor: previous.vendorSecurityDepositMinor,
+          lateCancellationRefundPct: previous.lateCancellationRefundPct,
         },
         newState: {
           commissionRateBps: updated.commissionRateBps,
+          vendorSecurityDepositMinor: updated.vendorSecurityDepositMinor,
+          lateCancellationRefundPct: updated.lateCancellationRefundPct,
         },
       });
 

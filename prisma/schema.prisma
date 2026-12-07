@@ -750,11 +750,13 @@ model QuotationStatusHistory {
 }
 
 model PlatformSettings {
-  id                String   @id @default("default")
-  commissionRateBps Int      @default(1000)
-  updatedById       String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id                         String   @id @default("default")
+  commissionRateBps          Int      @default(1000)
+  vendorSecurityDepositMinor Int      @default(0)
+  lateCancellationRefundPct  Int      @default(75)
+  updatedById                String?
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
 
   @@map("platform_settings")
 }

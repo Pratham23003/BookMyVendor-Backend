@@ -68,13 +68,19 @@ export const settlementsRepository = {
       create: {
         id: 'default',
         commissionRateBps: 1000,
+        vendorSecurityDepositMinor: 0,
+        lateCancellationRefundPct: 75,
       },
       update: {},
     });
   },
 
   async updatePlatformSettings(
-    commissionRateBps: number,
+    input: {
+      commissionRateBps?: number | undefined;
+      vendorSecurityDepositMinor?: number | undefined;
+      lateCancellationRefundPct?: number | undefined;
+    },
     updatedById: string,
     tx?: DbClient
   ) {
@@ -83,11 +89,21 @@ export const settlementsRepository = {
       where: { id: 'default' },
       create: {
         id: 'default',
-        commissionRateBps,
+        commissionRateBps: input.commissionRateBps ?? 1000,
+        vendorSecurityDepositMinor: input.vendorSecurityDepositMinor ?? 0,
+        lateCancellationRefundPct: input.lateCancellationRefundPct ?? 75,
         updatedById,
       },
       update: {
-        commissionRateBps,
+        ...(input.commissionRateBps !== undefined
+          ? { commissionRateBps: input.commissionRateBps }
+          : {}),
+        ...(input.vendorSecurityDepositMinor !== undefined
+          ? { vendorSecurityDepositMinor: input.vendorSecurityDepositMinor }
+          : {}),
+        ...(input.lateCancellationRefundPct !== undefined
+          ? { lateCancellationRefundPct: input.lateCancellationRefundPct }
+          : {}),
         updatedById,
       },
     });

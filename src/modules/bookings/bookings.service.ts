@@ -441,6 +441,10 @@ export const bookingsService = {
       }
 
       const initiatorRole = isConsumer ? 'CONSUMER' : 'VENDOR';
+      const settings = await tx.platformSettings.findUnique({
+        where: { id: 'default' },
+        select: { lateCancellationRefundPct: true },
+      });
       const netPaidMinor = Math.max(
         0,
         current.paidAmountMinor - current.refundedAmountMinor
@@ -452,6 +456,9 @@ export const bookingsService = {
           serviceStartAt: current.serviceStartAt,
           cancelledAt: now,
           netPaidMinor,
+          ...(settings
+            ? { lateCancellationRefundPct: settings.lateCancellationRefundPct }
+            : {}),
         });
 
       await tx.cancellation.create({

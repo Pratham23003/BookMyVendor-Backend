@@ -8,13 +8,33 @@ export const settlementIdParamSchema = z.object({
   settlementId: z.string().uuid('Invalid settlementId format'),
 });
 
-export const updatePlatformSettingsBodySchema = z.object({
-  commissionRateBps: z
-    .number()
-    .int()
-    .min(0, 'Commission rate cannot be negative')
-    .max(5000, 'Commission rate cannot exceed 5000 bps (50%)'),
-});
+export const updatePlatformSettingsBodySchema = z
+  .object({
+    commissionRateBps: z
+      .number()
+      .int()
+      .min(0, 'Commission rate cannot be negative')
+      .max(5000, 'Commission rate cannot exceed 5000 bps (50%)')
+      .optional(),
+    vendorSecurityDepositMinor: z
+      .number()
+      .int()
+      .min(0, 'Security deposit cannot be negative')
+      .optional(),
+    lateCancellationRefundPct: z
+      .number()
+      .int()
+      .min(0, 'Late cancellation refund percentage must be between 0 and 100')
+      .max(100, 'Late cancellation refund percentage must be between 0 and 100')
+      .optional(),
+  })
+  .refine(
+    (data) =>
+      data.commissionRateBps !== undefined ||
+      data.vendorSecurityDepositMinor !== undefined ||
+      data.lateCancellationRefundPct !== undefined,
+    { message: 'At least one platform setting must be provided' }
+  );
 
 export const listEarningsQuerySchema = z.object({
   vendorId: z.string().uuid().optional(),

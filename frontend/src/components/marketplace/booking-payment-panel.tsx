@@ -183,7 +183,9 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-primary/25 bg-primary/5 p-3">
           <div className="flex items-center gap-2 text-xs text-foreground">
             <ShieldCheck className="size-4 shrink-0 text-primary" />
-            <span>Pay the required advance to confirm this booking.</span>
+            <span>
+              Pay the required advance to confirm this booking. Free cancellation (&gt; 3 days before event): 100% refund; within 3 days: partial refund.
+            </span>
           </div>
           <Button size="sm" disabled={busy} onClick={() => void handlePayAdvance()}>
             <CreditCard className="size-3.5" />

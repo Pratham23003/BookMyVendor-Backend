@@ -5,6 +5,8 @@ import { ApiError } from '../../utils/ApiError.js';
 export const VENDOR_APPROVAL_WINDOW_HOURS = 24;
 export const INITIAL_PAYMENT_WINDOW_MINUTES = 30;
 export const DEFAULT_COMMISSION_RATE_BPS = 1000; // 10.00%
+export const LATE_CANCELLATION_THRESHOLD_HOURS = 72; // 3 days
+export const DEFAULT_LATE_CANCELLATION_REFUND_PCT = 75; // 25% deduction within 3 days
 
 export function generateBookingReference(now: Date = new Date()): string {
   const y = now.getUTCFullYear();
@@ -54,6 +56,7 @@ export function computeCancellationRefund(params: {
   serviceStartAt: Date;
   cancelledAt: Date;
   netPaidMinor: number;
+  lateCancellationRefundPct?: number;
 }): { refundPercentage: number; refundableAmountMinor: number } {
   if (params.netPaidMinor <= 0) {
     return { refundPercentage: 0, refundableAmountMinor: 0 };
@@ -70,30 +73,19 @@ export function computeCancellationRefund(params: {
     (params.serviceStartAt.getTime() - params.cancelledAt.getTime()) /
     (60 * 60 * 1000);
 
-  let refundPercentage = 0;
+  const latePct = Math.max(
+    0,
+    Math.min(
+      100,
+      Math.trunc(
+        params.lateCancellationRefundPct ?? DEFAULT_LATE_CANCELLATION_REFUND_PCT
+      )
+    )
+  );
 
-  if (hoursBefore >= 14 * 24) {
-    refundPercentage =
-      params.policy === CancellationPolicyType.STRICT ? 50 : 100;
-  } else if (hoursBefore >= 7 * 24) {
-    if (params.policy === CancellationPolicyType.FLEXIBLE) {
-      refundPercentage = 100;
-    } else if (params.policy === CancellationPolicyType.MODERATE) {
-      refundPercentage = 50;
-    } else {
-      refundPercentage = 25;
-    }
-  } else if (hoursBefore >= 2 * 24) {
-    if (params.policy === CancellationPolicyType.FLEXIBLE) {
-      refundPercentage = 50;
-    } else if (params.policy === CancellationPolicyType.MODERATE) {
-      refundPercentage = 25;
-    } else {
-      refundPercentage = 0;
-    }
-  } else {
-    refundPercentage = 0;
-  }
+  // > 3 days (72 hours) before event: 100% full refund; <= 3 days: partial refund
+  const refundPercentage =
+    hoursBefore > LATE_CANCELLATION_THRESHOLD_HOURS ? 100 : latePct;
 
   const refundableAmountMinor = Math.floor(
     (params.netPaidMinor * refundPercentage) / 100
