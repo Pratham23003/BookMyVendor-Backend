@@ -102,6 +102,7 @@ export type BookingDto = {
   paidAmountMinor: number;
   currency: string;
   serviceStartAt: string;
+  paymentDueAt?: string | null;
   consumerId: string;
   vendor?: { id: string; businessName: string; slug: string };
   consumer?: { id: string; name: string };

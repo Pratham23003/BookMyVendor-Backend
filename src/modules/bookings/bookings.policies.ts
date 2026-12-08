@@ -4,6 +4,7 @@ import { ApiError } from '../../utils/ApiError.js';
 
 export const VENDOR_APPROVAL_WINDOW_HOURS = 24;
 export const INITIAL_PAYMENT_WINDOW_MINUTES = 30;
+export const PAYMENT_RETRY_WINDOW_MINUTES = 10;
 export const DEFAULT_COMMISSION_RATE_BPS = 1000; // 10.00%
 export const LATE_CANCELLATION_THRESHOLD_HOURS = 72; // 3 days
 export const DEFAULT_LATE_CANCELLATION_REFUND_PCT = 75; // 25% deduction within 3 days
@@ -37,14 +38,25 @@ export function computePaymentDeadline(
   approvedAt: Date,
   serviceStartAt: Date
 ): Date {
-  if (serviceStartAt.getTime() <= approvedAt.getTime()) {
+  const gapMs = serviceStartAt.getTime() - approvedAt.getTime();
+  if (gapMs <= 0) {
     throw ApiError.conflict(
       'Cannot approve booking when scheduled service start time has already passed'
     );
   }
-  const candidate = new Date(
-    approvedAt.getTime() + INITIAL_PAYMENT_WINDOW_MINUTES * 60 * 1000
-  );
+  const hourMs = 60 * 60 * 1000;
+  const dayMs = 24 * hourMs;
+  let windowMs: number;
+  if (gapMs > 14 * dayMs) {
+    windowMs = 48 * hourMs;
+  } else if (gapMs > 3 * dayMs) {
+    windowMs = 24 * hourMs;
+  } else if (gapMs > 1 * dayMs) {
+    windowMs = 6 * hourMs;
+  } else {
+    windowMs = INITIAL_PAYMENT_WINDOW_MINUTES * 60 * 1000;
+  }
+  const candidate = new Date(approvedAt.getTime() + windowMs);
   return candidate.getTime() > serviceStartAt.getTime()
     ? new Date(serviceStartAt.getTime())
     : candidate;

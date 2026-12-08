@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, CreditCard, ReceiptIndianRupee, RefreshCw, RotateCcw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +23,13 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
   const [busy, setBusy] = useState(false);
   const [activeOrder, setActiveOrder] = useState<PaymentOrderDto | null>(null);
   const [localMessage, setLocalMessage] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (booking.status !== "AWAITING_PAYMENT" && !showHistory) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [booking.status, showHistory]);
 
   const isClosedBooking = ["CANCELLED", "REJECTED", "EXPIRED"].includes(booking.status);
   const remainingMinor = isClosedBooking ? 0 : Math.max(0, booking.totalAmountMinor - booking.paidAmountMinor);
@@ -184,7 +191,18 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
           <div className="flex items-center gap-2 text-xs text-foreground">
             <ShieldCheck className="size-4 shrink-0 text-primary" />
             <span>
-              Pay the required advance to confirm this booking. Free cancellation (&gt; 3 days before event): 100% refund; within 3 days: partial refund.
+              Pay the required advance to confirm this booking.{" "}
+              {booking.paymentDueAt && (() => {
+                const diffMs = new Date(booking.paymentDueAt).getTime() - nowMs;
+                if (diffMs <= 0) return <strong className="text-destructive">Payment deadline expired.</strong>;
+                const totalMins = Math.floor(diffMs / 60000);
+                const hrs = Math.floor(totalMins / 60);
+                const mins = totalMins % 60;
+                const secs = Math.floor((diffMs % 60000) / 1000);
+                const label = hrs > 0 ? `${hrs}h ${mins}m` : `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+                return <strong className="text-primary">Time left: {label}.</strong>;
+              })()}{" "}
+              Free cancellation (&gt; 3 days before event): 100% refund; within 3 days: partial refund.
             </span>
           </div>
           <Button size="sm" disabled={busy} onClick={() => void handlePayAdvance()}>
@@ -313,20 +331,34 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
                       tx.status === "PENDING" &&
                       tx.provider === "razorpay" &&
                       tx.metadata?.keyId &&
-                      tx.metadata?.orderId && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => {
-                            setBusy(true);
-                            void launchOrderCheckout(tx, "Pending payment").finally(() => setBusy(false));
-                          }}
-                        >
-                          Resume checkout
-                        </Button>
-                      )}
+                      tx.metadata?.orderId && (() => {
+                        const createdMs = tx.createdAt ? new Date(tx.createdAt).getTime() : nowMs;
+                        const retryLeftMs = createdMs + 10 * 60 * 1000 - nowMs;
+                        if (retryLeftMs <= 0) {
+                          return (
+                            <span className="rounded-sm bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                              Payment failed
+                            </span>
+                          );
+                        }
+                        const mins = Math.floor(retryLeftMs / 60000);
+                        const secs = Math.floor((retryLeftMs % 60000) / 1000);
+                        const countdown = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+                        return (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              setBusy(true);
+                              void launchOrderCheckout(tx, "Retry payment").finally(() => setBusy(false));
+                            }}
+                          >
+                            Retry payment ({countdown})
+                          </Button>
+                        );
+                      })()}
                   </div>
                 </div>
               ))
