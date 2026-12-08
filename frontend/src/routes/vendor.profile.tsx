@@ -117,7 +117,13 @@ function VendorProfilePage() {
       .flatMap((portfolio) => (portfolio.media ?? []).map((item) => item.secureUrl))
       .filter((url): url is string => Boolean(url)) ?? [];
 
-  const portfolioItems = remotePortfolioUrls.length > 0 ? remotePortfolioUrls : (profile?.portfolio ?? []);
+  const uploadedCover = publicVendorQuery.data?.coverImageUrl || publicVendorQuery.data?.logoUrl;
+  const portfolioItems =
+    remotePortfolioUrls.length > 0
+      ? remotePortfolioUrls
+      : uploadedCover
+        ? [uploadedCover]
+        : (profile?.portfolio ?? []);
 
   const servicesList =
     (myServicesQuery.data?.services as
