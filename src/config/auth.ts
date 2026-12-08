@@ -29,7 +29,7 @@ export const auth = betterAuth({
     : {}),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: true,
+    requireEmailVerification: false,
     minPasswordLength: 8,
     maxPasswordLength: 128,
     async sendResetPassword({ user, url }) {
@@ -43,7 +43,7 @@ export const auth = betterAuth({
     },
   },
   emailVerification: {
-    sendOnSignUp: true,
+    sendOnSignUp: false,
     sendOnSignIn: false,
     autoSignInAfterVerification: true,
     async sendVerificationEmail({ user, url }) {
