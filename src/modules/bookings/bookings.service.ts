@@ -336,7 +336,7 @@ export const bookingsService = {
       });
 
       return bookingsRepository.findById(current.id, tx);
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     await notificationsService.notifyUserSafely({
       userId: approved!.consumerId,
@@ -403,7 +403,7 @@ export const bookingsService = {
       });
 
       return bookingsRepository.findById(current.id, tx);
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     return sanitizeBooking(rejected!);
   },
@@ -513,7 +513,7 @@ export const bookingsService = {
       }
 
       return bookingsRepository.findById(current.id, tx);
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     return sanitizeBooking(cancelled!);
   },
@@ -559,7 +559,7 @@ export const bookingsService = {
       });
 
       return bookingsRepository.findById(current.id, tx);
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     await notificationsService.notifyUserSafely({
       userId: delivered!.consumerId,
@@ -629,7 +629,7 @@ export const bookingsService = {
       );
 
       return bookingsRepository.findById(current.id, tx);
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     await notificationsService.notifyUserSafely({
       userId: completed!.vendor.ownerId,
