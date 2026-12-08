@@ -221,4 +221,34 @@ export const marketplaceApi = {
       method: "POST",
     });
   },
+
+  uploadCoverImage(file: File) {
+    const fd = new FormData();
+    fd.append("file", file);
+    return apiV1<{ vendor: MyVendorProfileDto }>("/vendors/me/cover", {
+      method: "POST",
+      body: fd,
+    });
+  },
+
+  createPortfolioItem(title: string) {
+    return apiV1<{ portfolio: { id: string } }>("/vendors/me/portfolio", {
+      method: "POST",
+      body: JSON.stringify({ title }),
+    });
+  },
+
+  uploadPortfolioMedia(portfolioId: string, files: File[]) {
+    const fd = new FormData();
+    for (const file of files) {
+      fd.append("files", file);
+    }
+    return apiV1<Record<string, unknown>>(
+      `/vendors/me/portfolio/${encodeURIComponent(portfolioId)}/media`,
+      {
+        method: "POST",
+        body: fd,
+      },
+    );
+  },
 };

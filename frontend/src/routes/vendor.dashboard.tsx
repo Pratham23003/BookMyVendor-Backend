@@ -56,6 +56,7 @@ function VendorDashboard() {
   const [otpBusy, setOtpBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [published, setPublished] = useState(false);
+  const [portfolioFiles, setPortfolioFiles] = useState<File[]>([]);
 
   const myVendorQuery = useQuery({
     queryKey: ["vendors", "me"],
@@ -208,6 +209,20 @@ function VendorDashboard() {
       }
 
       try {
+        if (portfolioFiles.length > 0) {
+          await marketplaceApi.uploadCoverImage(portfolioFiles[0]!);
+          const created = await marketplaceApi.createPortfolioItem("Selected work");
+          const portfolioId = created.portfolio?.id;
+          if (portfolioId) {
+            await marketplaceApi.uploadPortfolioMedia(portfolioId, portfolioFiles);
+          }
+          setPortfolioFiles([]);
+        }
+      } catch {
+        /* Non-fatal if media upload fails */
+      }
+
+      try {
         await marketplaceApi.publishMyVendorProfile();
         setNotice("Vendor profile and service plan published to BookMyVendor Discovery.");
       } catch (pubErr) {
@@ -231,9 +246,9 @@ function VendorDashboard() {
   }
   function addPortfolio(files: FileList | null) {
     if (!files?.length) return;
-    Array.from(files)
-      .slice(0, 6 - form.portfolio.length)
-      .forEach((file) => {
+    const selected = Array.from(files).slice(0, 6 - form.portfolio.length);
+    setPortfolioFiles((prev) => [...prev, ...selected].slice(0, 6));
+    selected.forEach((file) => {
         const reader = new FileReader();
         reader.onload = () => {
           const result = typeof reader.result === "string" ? reader.result : file.name;
