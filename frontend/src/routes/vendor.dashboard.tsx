@@ -276,8 +276,11 @@ function VendorDashboard() {
       try {
         if (portfolioFiles.length > 0) {
           await marketplaceApi.uploadCoverImage(portfolioFiles[0]!);
-          const created = await marketplaceApi.createPortfolioItem("Selected work");
-          const portfolioId = created.portfolio?.id;
+          let portfolioId = publicVendorQuery.data?.portfolios?.[0]?.id;
+          if (!portfolioId) {
+            const created = await marketplaceApi.createPortfolioItem("Selected work");
+            portfolioId = created.portfolio?.id;
+          }
           if (portfolioId) {
             await marketplaceApi.uploadPortfolioMedia(portfolioId, portfolioFiles);
           }
@@ -303,7 +306,10 @@ function VendorDashboard() {
       setPublished(true);
       setSaved(true);
       toast.success("Vendor profile & service plan saved.");
-      await queryClient.invalidateQueries({ queryKey: ["vendors", "me"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["vendors", "me"] }),
+        queryClient.invalidateQueries({ queryKey: ["vendors", "public"] }),
+      ]);
     } catch (error) {
       const message = error instanceof ApiClientError ? error.message : "Unable to save vendor profile.";
       setNotice(message);
