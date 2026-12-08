@@ -207,7 +207,11 @@ function VendorProfilePage() {
 
             <section className="border-b border-border py-7">
               <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Selected work</p><h2 className="mt-1 font-serif text-2xl">Made with care.</h2></div><span className="text-xs text-muted-foreground">Portfolio preview</span></div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">{vendor.gallery.map((image, index) => <img key={`${vendor.id}-${image}`} src={image} alt={`${vendor.name} portfolio work ${index + 1}`} className="aspect-[1.2/1] w-full object-cover" />)}</div>
+              {vendor.gallery.length > 0 ? (
+                <div className="mt-5 grid gap-3 sm:grid-cols-3">{vendor.gallery.map((image, index) => <img key={`${vendor.id}-${image}`} src={image} alt={`${vendor.name} portfolio work ${index + 1}`} className="aspect-[1.2/1] w-full object-cover" />)}</div>
+              ) : (
+                <p className="mt-4 text-sm text-muted-foreground">No portfolio photos uploaded yet.</p>
+              )}
             </section>
 
             <section className="py-7">

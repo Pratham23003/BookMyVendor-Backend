@@ -75,6 +75,49 @@ function VendorDashboard() {
     retry: false,
   });
 
+  const myServicesQuery = useQuery({
+    queryKey: ["vendors", "me", "services"],
+    queryFn: () => marketplaceApi.listMyServices(),
+    enabled: isAuthenticated && Boolean(myVendorQuery.data?.vendor),
+    retry: false,
+  });
+
+  const publicVendorQuery = useQuery({
+    queryKey: ["vendors", "public", myVendorQuery.data?.vendor?.slug || myVendorQuery.data?.vendor?.id],
+    queryFn: () =>
+      marketplaceApi.getVendorProfile(myVendorQuery.data!.vendor!.slug || myVendorQuery.data!.vendor!.id),
+    enabled: Boolean(myVendorQuery.data?.vendor?.slug || myVendorQuery.data?.vendor?.id),
+    retry: false,
+  });
+
+  useEffect(() => {
+    const firstService = myServicesQuery.data?.services?.[0] as
+      | { name?: string; description?: string; startingPriceMinor?: number }
+      | undefined;
+    if (!firstService) return;
+    setForm((current) => ({
+      ...current,
+      planName: firstService.name || current.planName,
+      planPrice:
+        firstService.startingPriceMinor !== undefined
+          ? String(Math.round(firstService.startingPriceMinor / 100))
+          : current.planPrice,
+      planDetails: firstService.description || current.planDetails,
+    }));
+  }, [myServicesQuery.data]);
+
+  useEffect(() => {
+    const urls =
+      publicVendorQuery.data?.portfolios
+        .flatMap((portfolio) => (portfolio.media ?? []).map((item) => item.secureUrl))
+        .filter((url): url is string => Boolean(url)) ?? [];
+    if (urls.length === 0) return;
+    setForm((current) => ({
+      ...current,
+      portfolio: urls,
+    }));
+  }, [publicVendorQuery.data]);
+
   useEffect(() => {
     try {
       const stored = localStorage.getItem(storageKey);
@@ -234,8 +277,11 @@ function VendorDashboard() {
       try {
         if (portfolioFiles.length > 0) {
           await marketplaceApi.uploadCoverImage(portfolioFiles[0]!);
-          const created = await marketplaceApi.createPortfolioItem("Selected work");
-          const portfolioId = created.portfolio?.id;
+          let portfolioId = publicVendorQuery.data?.portfolios?.[0]?.id;
+          if (!portfolioId) {
+            const created = await marketplaceApi.createPortfolioItem("Selected work");
+            portfolioId = created.portfolio?.id;
+          }
           if (portfolioId) {
             await marketplaceApi.uploadPortfolioMedia(portfolioId, portfolioFiles);
           }
@@ -261,7 +307,10 @@ function VendorDashboard() {
       setPublished(true);
       setSaved(true);
       toast.success("Vendor profile & service plan saved.");
-      await queryClient.invalidateQueries({ queryKey: ["vendors", "me"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["vendors", "me"] }),
+        queryClient.invalidateQueries({ queryKey: ["vendors", "public"] }),
+      ]);
     } catch (error) {
       const message = error instanceof ApiClientError ? error.message : "Unable to save vendor profile.";
       setNotice(message);
