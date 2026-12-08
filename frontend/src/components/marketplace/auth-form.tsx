@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import authCoupleHero from "@/assets/auth-couple-hero.jpg";
 import { AUTH_QUERY_KEY } from "@/hooks/use-auth";
 import { refreshSession } from "@/hooks/use-session";
-import { onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
+import { isValidGstin, onboardVendor, requestPasswordReset, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
 import { marketplaceApi } from "@/lib/marketplace-api";
 import {
   Select,
@@ -35,6 +35,8 @@ export function AuthExperience({
   const [role, setRole] = useState<AccountRole>(initialRole);
   const [serviceCategory, setServiceCategory] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState("");
   const registering = mode === "register";
@@ -42,8 +44,29 @@ export function AuthExperience({
   async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const email = String(formData.get("email") ?? "").trim();
+    const email = String(formData.get("email") ?? loginEmail).trim();
     const password = String(formData.get("password") ?? "");
+
+    if (!registering && forgotMode) {
+      if (!email) {
+        setNotice("Enter your email address to receive a password reset link.");
+        return;
+      }
+      setSubmitting(true);
+      setNotice("");
+      try {
+        const res = await requestPasswordReset(email);
+        const msg =
+          res?.message || "If an account exists for that email, a password reset link has been sent.";
+        toast.success(msg, { duration: 4000 });
+        setNotice(msg);
+      } catch (err) {
+        setNotice(err instanceof Error ? err.message : "Could not send password reset email.");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     if (registering && password !== String(formData.get("confirmPassword") ?? "")) {
       setNotice("Those passwords do not match. Please check and try again.");
@@ -51,6 +74,11 @@ export function AuthExperience({
     }
     if (registering && role === "vendor" && !serviceCategory) {
       setNotice("Choose a service category to continue.");
+      return;
+    }
+    const rawGstin = registering && role === "vendor" ? String(formData.get("gstin") ?? "").trim().toUpperCase() : "";
+    if (rawGstin && !isValidGstin(rawGstin)) {
+      setNotice("Enter a valid 15-character GSTIN (e.g. 27ABCDE1234F1Z5) or leave it blank.");
       return;
     }
 
@@ -64,7 +92,7 @@ export function AuthExperience({
           const businessName = String(formData.get("businessName") ?? "").trim() || name;
           const city = String(formData.get("city") ?? "").trim() || "Mumbai";
           const phoneNumber = String(formData.get("phone") ?? "").trim() || "+91 98765 43210";
-          const gstin = String(formData.get("gstin") ?? "").trim() || undefined;
+          const gstin = rawGstin || undefined;
           const payload = {
             businessName,
             description: `${businessName} — ${serviceCategory} services on BookMyVendor.`,
@@ -153,7 +181,8 @@ export function AuthExperience({
     setSubmitting(true);
     setNotice("");
     try {
-      await signInGoogle();
+      const target = registering && role === "vendor" ? "/vendor/onboarding" : "/";
+      await signInGoogle(target);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Google sign-in is not configured on the backend yet.");
       setSubmitting(false);
@@ -184,9 +213,25 @@ export function AuthExperience({
         </div>
         <div className="mx-auto flex w-full max-w-[470px] flex-1 flex-col justify-center py-12">
           <div className="mb-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">{registering ? "A thoughtful place to begin" : "Welcome back"}</p>
-            <h2 className="mt-3 font-serif text-4xl font-medium text-foreground">{registering ? (role === "vendor" ? "Join as a vendor" : "Make room for good things.") : "Good to see you again."}</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">{registering ? "Create your account and find your place in the celebration." : "Sign in to pick up where you left off."}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">
+              {registering ? "A thoughtful place to begin" : forgotMode ? "Account recovery" : "Welcome back"}
+            </p>
+            <h2 className="mt-3 font-serif text-4xl font-medium text-foreground">
+              {registering
+                ? role === "vendor"
+                  ? "Join as a vendor"
+                  : "Make room for good things."
+                : forgotMode
+                  ? "Reset your password."
+                  : "Good to see you again."}
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              {registering
+                ? "Create your account and find your place in the celebration."
+                : forgotMode
+                  ? "Enter your email address and we’ll send you a secure link to choose a new password."
+                  : "Sign in to pick up where you left off."}
+            </p>
           </div>
 
           {registering && (
@@ -238,6 +283,9 @@ export function AuthExperience({
                         GSTIN <span className="font-normal text-muted-foreground">(optional)</span>
                       </Label>
                       <Input id="gstin" name="gstin" placeholder="e.g. 27ABCDE1234F1Z5" maxLength={15} className="uppercase" />
+                      <p className="text-xs text-muted-foreground">
+                        Only vendors registering with a valid GST number receive the Verified badge.
+                      </p>
                     </div>
                   </>
                 )}
@@ -245,7 +293,16 @@ export function AuthExperience({
             )}
             <div className="space-y-2">
               <Label htmlFor="email">Email address</Label>
-              <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                required
+              />
             </div>
             {registering && role === "vendor" && (
               <>
@@ -264,8 +321,23 @@ export function AuthExperience({
                 </div>
               </>
             )}
+            {!forgotMode && (
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="password">Password</Label>
+                {!registering && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotMode(true);
+                      setNotice("");
+                    }}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <div className="relative">
                 <Input
                   id="password"
@@ -289,6 +361,7 @@ export function AuthExperience({
                 </Button>
               </div>
             </div>
+            )}
             {registering && (
               <div className="space-y-2">
                 <Label htmlFor="confirmPassword">Confirm password</Label>
@@ -297,9 +370,28 @@ export function AuthExperience({
             )}
             {notice && <p role="status" className="border border-border bg-muted px-3 py-2.5 text-sm text-muted-foreground">{notice}</p>}
             <Button type="submit" disabled={submitting} className="mt-2 h-12 w-full">
-              {submitting ? "Please wait..." : registering ? "Create account" : "Sign in"}
+              {submitting
+                ? "Please wait..."
+                : registering
+                  ? "Create account"
+                  : forgotMode
+                    ? "Send reset link"
+                    : "Sign in"}
               <ArrowRight className="size-4" />
             </Button>
+            {!registering && forgotMode && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full"
+                onClick={() => {
+                  setForgotMode(false);
+                  setNotice("");
+                }}
+              >
+                <ArrowLeft className="size-4" /> Back to sign in
+              </Button>
+            )}
           </form>
 
           <div className="my-5 flex items-center gap-3">
@@ -333,8 +425,13 @@ export function AuthExperience({
                 d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
               />
             </svg>
-            Continue with Google
+            {registering && role === "vendor" ? "Continue with Google as vendor" : "Continue with Google"}
           </Button>
+          {registering && role === "vendor" && (
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              After Google sign-in, you’ll complete your vendor business details on the next step.
+            </p>
+          )}
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {registering ? "Already have an account?" : "New to BookMyVendor?"}{" "}

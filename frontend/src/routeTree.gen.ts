@@ -19,8 +19,10 @@ import { Route as JoinRouteImport } from './routes/join'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as JoinVendorRouteImport } from './routes/join.vendor'
 import { Route as VendorDashboardRouteImport } from './routes/vendor.dashboard'
+import { Route as VendorOnboardingRouteImport } from './routes/vendor.onboarding'
 import { Route as VendorProfileRouteImport } from './routes/vendor.profile'
 import { Route as VendorsVendorIdRouteImport } from './routes/vendors.$vendorId'
 
@@ -74,6 +76,11 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JoinVendorRoute = JoinVendorRouteImport.update({
   id: '/vendor',
   path: '/vendor',
@@ -82,6 +89,11 @@ const JoinVendorRoute = JoinVendorRouteImport.update({
 const VendorDashboardRoute = VendorDashboardRouteImport.update({
   id: '/vendor/dashboard',
   path: '/vendor/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VendorOnboardingRoute = VendorOnboardingRouteImport.update({
+  id: '/vendor/onboarding',
+  path: '/vendor/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VendorProfileRoute = VendorProfileRouteImport.update({
@@ -106,8 +118,10 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/profile': typeof ProfileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/join/vendor': typeof JoinVendorRoute
   '/vendor/dashboard': typeof VendorDashboardRoute
+  '/vendor/onboarding': typeof VendorOnboardingRoute
   '/vendor/profile': typeof VendorProfileRoute
   '/vendors/$vendorId': typeof VendorsVendorIdRoute
 }
@@ -122,8 +136,10 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/profile': typeof ProfileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/join/vendor': typeof JoinVendorRoute
   '/vendor/dashboard': typeof VendorDashboardRoute
+  '/vendor/onboarding': typeof VendorOnboardingRoute
   '/vendor/profile': typeof VendorProfileRoute
   '/vendors/$vendorId': typeof VendorsVendorIdRoute
 }
@@ -139,8 +155,10 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/messages': typeof MessagesRoute
   '/profile': typeof ProfileRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/join/vendor': typeof JoinVendorRoute
   '/vendor/dashboard': typeof VendorDashboardRoute
+  '/vendor/onboarding': typeof VendorOnboardingRoute
   '/vendor/profile': typeof VendorProfileRoute
   '/vendors/$vendorId': typeof VendorsVendorIdRoute
 }
@@ -157,8 +175,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/messages'
     | '/profile'
+    | '/reset-password'
     | '/join/vendor'
     | '/vendor/dashboard'
+    | '/vendor/onboarding'
     | '/vendor/profile'
     | '/vendors/$vendorId'
   fileRoutesByTo: FileRoutesByTo
@@ -173,8 +193,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/messages'
     | '/profile'
+    | '/reset-password'
     | '/join/vendor'
     | '/vendor/dashboard'
+    | '/vendor/onboarding'
     | '/vendor/profile'
     | '/vendors/$vendorId'
   id:
@@ -189,8 +211,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/messages'
     | '/profile'
+    | '/reset-password'
     | '/join/vendor'
     | '/vendor/dashboard'
+    | '/vendor/onboarding'
     | '/vendor/profile'
     | '/vendors/$vendorId'
   fileRoutesById: FileRoutesById
@@ -206,7 +230,9 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MessagesRoute: typeof MessagesRoute
   ProfileRoute: typeof ProfileRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   VendorDashboardRoute: typeof VendorDashboardRoute
+  VendorOnboardingRoute: typeof VendorOnboardingRoute
   VendorProfileRoute: typeof VendorProfileRoute
   VendorsVendorIdRoute: typeof VendorsVendorIdRoute
 }
@@ -283,6 +309,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/join/vendor': {
       id: '/join/vendor'
       path: '/vendor'
@@ -295,6 +328,13 @@ declare module '@tanstack/react-router' {
       path: '/vendor/dashboard'
       fullPath: '/vendor/dashboard'
       preLoaderRoute: typeof VendorDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vendor/onboarding': {
+      id: '/vendor/onboarding'
+      path: '/vendor/onboarding'
+      fullPath: '/vendor/onboarding'
+      preLoaderRoute: typeof VendorOnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vendor/profile': {
@@ -335,7 +375,9 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MessagesRoute: MessagesRoute,
   ProfileRoute: ProfileRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   VendorDashboardRoute: VendorDashboardRoute,
+  VendorOnboardingRoute: VendorOnboardingRoute,
   VendorProfileRoute: VendorProfileRoute,
   VendorsVendorIdRoute: VendorsVendorIdRoute,
 }

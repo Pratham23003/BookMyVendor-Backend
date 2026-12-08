@@ -307,6 +307,7 @@ model Vendor {
   state              String
   postalCode         String
   country            String                   @default("India")
+  gstin              String?
   websiteUrl         String?
   socialLinks        Json?
   logoUrl            String?

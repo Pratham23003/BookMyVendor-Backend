@@ -224,8 +224,17 @@ function VendorProfilePage() {
             Usually responds {profile?.responseTime?.replace("Within ", "within ").toLowerCase() || "within 24 hours"}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <BadgeCheck className="size-3.5 text-olive" />
-            {remoteVendor?.verificationStatus ?? "Verification pending"}
+            {remoteVendor?.verificationStatus === "VERIFIED" && Boolean(remoteVendor?.gstin) ? (
+              <>
+                <BadgeCheck className="size-3.5 text-olive" />
+                GST Verified
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="size-3.5 text-muted-foreground" />
+                Unverified (GSTIN not provided)
+              </>
+            )}
           </span>
         </div>
 
@@ -399,7 +408,13 @@ function VendorProfilePage() {
                 {profile?.accepting !== false ? "Accepting new client enquiries" : "Enquiries paused"}
               </p>
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                Verification status: <strong className="text-foreground">{remoteVendor?.verificationStatus ?? "Pending"}</strong>. Complete OTP verification inside Vendor Studio to boost client trust.
+                Verification status:{" "}
+                <strong className="text-foreground">
+                  {remoteVendor?.verificationStatus === "VERIFIED" && Boolean(remoteVendor?.gstin)
+                    ? "Verified (GSTIN)"
+                    : "Unverified (No GSTIN)"}
+                </strong>
+                . Verified badge is awarded to vendors registered with a valid GST number.
               </p>
             </div>
           </aside>

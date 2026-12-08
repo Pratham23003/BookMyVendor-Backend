@@ -20,6 +20,7 @@ export type DiscoveryVendorItemDto = {
   logoUrl?: string | null;
   coverImageUrl?: string | null;
   verificationStatus: string;
+  gstVerified?: boolean;
   verifiedAt?: string | null;
   startingPriceMinor: number;
   currency: string;
@@ -82,6 +83,7 @@ export type MyVendorProfileDto = {
   postalCode: string;
   country: string;
   websiteUrl?: string | null;
+  gstin?: string | null;
   phoneVerified?: boolean;
   isPublished?: boolean;
   verificationStatus: string;
@@ -116,6 +118,7 @@ export function mapDiscoveryVendorToCard(item: DiscoveryVendorItemDto): Vendor {
     cover,
     gallery: [cover, FALLBACK_COVERS[1]!, FALLBACK_COVERS[2]!],
     available: true,
+    verified: Boolean(item.gstVerified),
     services: [],
   };
 }
@@ -146,6 +149,7 @@ export function mapPublicProfileToVendor(profile: PublicVendorProfileDto): Vendo
     cover,
     gallery,
     available: true,
+    verified: Boolean(profile.gstVerified),
     services: profile.services.map((service) => ({
       name: service.name,
       detail: service.description,
