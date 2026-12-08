@@ -175,7 +175,7 @@ export const paymentsService = {
         payment: sanitizePayment(full),
         idempotentReplay: false,
       };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   },
 
   async initiateBalancePayment(
@@ -295,7 +295,7 @@ export const paymentsService = {
         payment: sanitizePayment(full),
         idempotentReplay: false,
       };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   },
 
   async listBookingPayments(userId: string, bookingId: string) {
