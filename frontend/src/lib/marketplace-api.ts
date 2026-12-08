@@ -130,7 +130,8 @@ export function mapPublicProfileToVendor(profile: PublicVendorProfileDto): Vendo
       return p.mediaUrl ? [p.mediaUrl] : [];
     })
     .filter((url): url is string => Boolean(url));
-  const gallery = portfolioUrls;
+  const uploadedCover = profile.coverImageUrl || profile.logoUrl;
+  const gallery = portfolioUrls.length > 0 ? portfolioUrls : uploadedCover ? [uploadedCover] : [];
 
   return {
     id: profile.slug,
