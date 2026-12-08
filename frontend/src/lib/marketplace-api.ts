@@ -236,6 +236,15 @@ export const marketplaceApi = {
     );
   },
 
+  deleteMyService(serviceId: string) {
+    return apiV1<{ deleted: boolean }>(
+      `/vendors/me/services/${encodeURIComponent(serviceId)}`,
+      {
+        method: "DELETE",
+      },
+    );
+  },
+
   publishMyVendorProfile() {
     return apiV1<{ vendor: MyVendorProfileDto }>("/vendors/me/publish", {
       method: "POST",

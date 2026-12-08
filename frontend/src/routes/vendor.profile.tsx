@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -15,6 +15,7 @@ import {
   Phone,
   ShieldCheck,
   Star,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandMark, SiteFooter } from "@/components/marketplace/shared";
@@ -56,6 +57,8 @@ const key = "bookmyvendor-vendor-setup-preview";
 
 function VendorProfilePage() {
   const { user, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [profile, setProfile] = useState<ProfileData | null>(null);
 
   useEffect(() => {
@@ -86,9 +89,37 @@ function VendorProfilePage() {
   });
 
   const remoteVendor = myVendorQuery.data?.vendor;
-  const firstService = myServicesQuery.data?.services?.[0] as
-    | { name?: string; description?: string; startingPriceMinor?: number }
-    | undefined;
+
+  const publicVendorQuery = useQuery({
+    queryKey: ["vendors", "public", remoteVendor?.slug || remoteVendor?.id],
+    queryFn: () => marketplaceApi.getVendorProfile(remoteVendor!.slug || remoteVendor!.id),
+    enabled: Boolean(remoteVendor?.slug || remoteVendor?.id),
+    retry: false,
+  });
+
+  const deleteServiceMutation = useMutation({
+    mutationFn: (serviceId: string) => marketplaceApi.deleteMyService(serviceId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["vendors", "me", "services"] });
+      if (remoteVendor?.id) {
+        void queryClient.invalidateQueries({ queryKey: ["vendors", "public", remoteVendor.id] });
+      }
+    },
+  });
+
+  const remotePortfolioUrls =
+    publicVendorQuery.data?.portfolios
+      .flatMap((portfolio) => (portfolio.media ?? []).map((item) => item.secureUrl))
+      .filter((url): url is string => Boolean(url)) ?? [];
+
+  const portfolioItems = remotePortfolioUrls.length > 0 ? remotePortfolioUrls : (profile?.portfolio ?? []);
+
+  const servicesList =
+    (myServicesQuery.data?.services as
+      | Array<{ id: string; name?: string; description?: string; startingPriceMinor?: number }>
+      | undefined) ?? [];
+
+  const firstService = servicesList[0];
 
   const displayName = remoteVendor?.businessName || profile?.business || user?.name || "Your business name";
   const displayCity = remoteVendor
@@ -206,11 +237,11 @@ function VendorProfilePage() {
                   <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Portfolio</p>
                   <h2 className="mt-1 font-serif text-2xl">Selected work</h2>
                 </div>
-                <span className="text-xs text-muted-foreground">{profile?.portfolio.length ?? 0} items</span>
+                <span className="text-xs text-muted-foreground">{portfolioItems.length} items</span>
               </div>
-              {profile?.portfolio.length ? (
+              {portfolioItems.length ? (
                 <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                  {profile.portfolio.map((item, index) =>
+                  {portfolioItems.map((item, index) =>
                     item.startsWith("data:") || item.startsWith("http") ? (
                       <img
                         key={`img-${index}`}
@@ -239,8 +270,59 @@ function VendorProfilePage() {
             <section className="py-7">
               <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Services & Pricing</p>
               <h2 className="mt-1 font-serif text-2xl">What you offer</h2>
-              <div className="mt-4 border-y border-border">
-                {displayPlanName ? (
+              <div className="mt-4 divide-y divide-border border-y border-border">
+                {servicesList.length > 0 ? (
+                  servicesList.map((service) => {
+                    const servicePrice =
+                      service.startingPriceMinor !== undefined ? Math.round(service.startingPriceMinor / 100) : 0;
+                    return (
+                      <div
+                        key={service.id}
+                        className="flex flex-col justify-between gap-3 py-5 sm:flex-row sm:items-start"
+                      >
+                        <div>
+                          <h3 className="font-medium">{service.name || "Untitled package"}</h3>
+                          <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">
+                            {service.description || "Service details to be added"}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3">
+                          <span className="text-sm font-semibold">
+                            From {servicePrice ? formatRupees(servicePrice) : "Price not set"}
+                            {profile?.priceBasis === "per-hour"
+                              ? " / hour"
+                              : profile?.priceBasis === "per-guest"
+                                ? " / guest"
+                                : profile?.priceBasis === "custom"
+                                  ? " · custom quote"
+                                  : " / package"}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Edit service package"
+                              onClick={() => void navigate({ to: "/vendor/dashboard" })}
+                            >
+                              <PencilLine className="size-4" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Delete service package"
+                              disabled={deleteServiceMutation.isPending}
+                              onClick={() => deleteServiceMutation.mutate(service.id)}
+                            >
+                              <Trash2 className="size-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : displayPlanName ? (
                   <div className="flex flex-col justify-between gap-3 py-5 sm:flex-row sm:items-start">
                     <div>
                       <h3 className="font-medium">{displayPlanName}</h3>
