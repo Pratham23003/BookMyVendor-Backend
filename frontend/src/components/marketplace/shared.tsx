@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ArrowRight,
+  BadgeCheck,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -376,7 +377,12 @@ export function VendorCard({ vendor }: { vendor: Vendor }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-wide text-primary">{vendor.category}</p>
-            <h3 className="mt-1 truncate font-serif text-xl font-semibold text-foreground">{vendor.name}</h3>
+            <h3 className="mt-1 flex items-center gap-1.5 truncate font-serif text-xl font-semibold text-foreground">
+              <span className="truncate">{vendor.name}</span>
+              {vendor.verified && (
+                <BadgeCheck className="size-4 shrink-0 text-olive" aria-label="GST Verified" />
+              )}
+            </h3>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-sm font-semibold">
             <Star className="size-4 fill-accent text-accent" /> {vendor.rating.toFixed(1)}

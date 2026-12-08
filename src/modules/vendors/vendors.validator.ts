@@ -19,6 +19,21 @@ const socialLinksSchema = z
   })
   .strict();
 
+const gstinSchema = z.preprocess(
+  (value) => {
+    if (typeof value !== 'string') return undefined;
+    const trimmed = value.trim().toUpperCase();
+    return trimmed.length > 0 ? trimmed : undefined;
+  },
+  z
+    .string()
+    .regex(
+      /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/,
+      'Invalid 15-character GSTIN format (e.g. 27ABCDE1234F1Z5)'
+    )
+    .optional()
+);
+
 export const onboardVendorSchema = z
   .object({
     businessName: z.string().trim().min(2).max(120),
@@ -35,6 +50,7 @@ export const onboardVendorSchema = z
     state: z.string().trim().min(2).max(80),
     postalCode: z.string().trim().min(3).max(20),
     country: z.string().trim().min(2).max(80).default('India'),
+    gstin: gstinSchema,
     websiteUrl: httpUrlSchema.optional(),
     socialLinks: socialLinksSchema.optional(),
   })

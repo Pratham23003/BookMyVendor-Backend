@@ -24,6 +24,7 @@ export type Vendor = {
   cover: string;
   gallery: string[];
   available: boolean;
+  verified?: boolean;
   services: { name: string; price: string; detail: string }[];
 };
 

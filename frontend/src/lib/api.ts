@@ -123,9 +123,12 @@ export async function signUpEmail(payload: {
   });
 }
 
-export async function signInGoogle() {
+export async function signInGoogle(callbackPath = "/") {
+  const normalized = callbackPath.startsWith("/") ? callbackPath : `/${callbackPath}`;
   const callbackURL =
-    typeof window !== "undefined" ? `${window.location.origin}/` : "http://localhost:8080/";
+    typeof window !== "undefined"
+      ? `${window.location.origin}${normalized}`
+      : `http://localhost:8080${normalized}`;
   const data = await apiFetch<{ url?: string; redirect?: boolean }>(
     "/api/auth/sign-in/social",
     {
@@ -141,6 +144,30 @@ export async function signInGoogle() {
 
 export async function signOut() {
   return apiFetch("/api/auth/sign-out", { method: "POST" });
+}
+
+export async function requestPasswordReset(email: string) {
+  const redirectTo =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/reset-password`
+      : "http://localhost:8080/reset-password";
+  return apiFetch<{ status?: boolean; message?: string }>("/api/auth/request-password-reset", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim(), redirectTo }),
+  });
+}
+
+export async function resetPasswordWithToken(input: { token: string; newPassword: string }) {
+  return apiFetch<{ status?: boolean }>("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token: input.token, newPassword: input.newPassword }),
+  });
+}
+
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+export function isValidGstin(value: string): boolean {
+  return GSTIN_PATTERN.test(value.trim().toUpperCase());
 }
 
 export async function onboardVendor(payload: {
@@ -170,6 +197,7 @@ export async function onboardVendor(payload: {
     payload.addressLine && payload.addressLine.trim().length >= 5
       ? payload.addressLine.trim()
       : `${city} Main Street`;
+  const normalizedGstin = payload.gstin?.trim().toUpperCase();
 
   return apiFetch("/api/v1/vendors/onboard", {
     method: "POST",
@@ -183,6 +211,7 @@ export async function onboardVendor(payload: {
       state: payload.state?.trim() || "Maharashtra",
       postalCode: payload.postalCode?.trim() || "400001",
       country: payload.country?.trim() || "India",
+      ...(normalizedGstin ? { gstin: normalizedGstin } : {}),
     }),
   });
 }

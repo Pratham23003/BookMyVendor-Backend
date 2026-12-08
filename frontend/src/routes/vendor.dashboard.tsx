@@ -103,8 +103,9 @@ function VendorDashboard() {
   }, [myVendorQuery.data, user?.name]);
 
   const vendorVerificationStatus = myVendorQuery.data?.vendor?.verificationStatus;
+  const hasGstin = Boolean(myVendorQuery.data?.vendor?.gstin?.trim());
   const isPhoneVerified = Boolean(myVendorQuery.data?.vendor?.phoneVerified);
-  const isVendorVerified = vendorVerificationStatus === "VERIFIED";
+  const isVendorVerified = vendorVerificationStatus === "VERIFIED" && hasGstin;
 
   const complete = useMemo(() => ({
     business: Boolean(form.owner.trim() && form.business.trim() && form.email.trim() && form.phone.trim()),
@@ -411,8 +412,8 @@ function VendorDashboard() {
                       <p className="font-medium">Status: {vendorVerificationStatus ?? "Not onboarded"}</p>
                       <p className="mt-1 text-sm leading-6 text-muted-foreground">
                         {isVendorVerified
-                          ? "Verification badge granted — your vendor profile is verified and trusted across BookMyVendor."
-                          : "Verify your business phone/email via OTP, then publish your profile once approved."}
+                          ? "Verified vendor badge granted — GST number verified during registration."
+                          : "The Verified badge is granted only to vendors who register with a valid GST number (GSTIN)."}
                       </p>
                     </div>
                   </div>

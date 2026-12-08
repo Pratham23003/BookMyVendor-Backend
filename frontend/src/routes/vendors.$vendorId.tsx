@@ -47,6 +47,12 @@ function VendorProfilePage() {
     retry: false,
   });
 
+  const reviewsQuery = useQuery({
+    queryKey: ["vendor-reviews", vendorId],
+    queryFn: () => workflowApi.listVendorReviews(vendorId, { limit: 10 }),
+    retry: false,
+  });
+
   if (profileQuery.isLoading) {
     return (
       <div>
@@ -194,7 +200,7 @@ function VendorProfilePage() {
             </div>
 
             <section className="border-b border-border py-7">
-              <div className="flex items-center gap-3"><span className="flex size-12 items-center justify-center rounded-full bg-secondary font-serif text-xl text-secondary-foreground">{vendor.name.slice(0, 1)}</span><div><p className="font-semibold">{vendor.name}</p><p className="text-sm text-muted-foreground">Independent event professional</p></div><BadgeCheck className="ml-auto size-5 text-olive" /></div>
+              <div className="flex items-center gap-3"><span className="flex size-12 items-center justify-center rounded-full bg-secondary font-serif text-xl text-secondary-foreground">{vendor.name.slice(0, 1)}</span><div><p className="font-semibold">{vendor.name}</p><p className="text-sm text-muted-foreground">Independent event professional</p></div>{vendor.verified && <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-olive/10 px-2.5 py-1 text-xs font-medium text-olive"><BadgeCheck className="size-4" /> Verified</span>}</div>
               <h2 className="mt-7 font-serif text-2xl">A little about us</h2>
               <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">{vendor.about}</p>
             </section>
@@ -234,6 +240,59 @@ function VendorProfilePage() {
                   ))
                 )}
               </div>
+            </section>
+
+            <section className="border-t border-border py-7">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Client feedback</p>
+                  <h2 className="mt-1 font-serif text-2xl">Ratings &amp; reviews</h2>
+                </div>
+                <div className="flex items-center gap-1.5 text-sm">
+                  <Star className="size-4 fill-accent text-accent" />
+                  <span className="font-semibold">
+                    {(reviewsQuery.data?.summary.averageRating ?? vendor.rating).toFixed(1)} / 5
+                  </span>
+                  <span className="text-muted-foreground">
+                    ({reviewsQuery.data?.summary.totalReviews ?? vendor.reviewCount} reviews)
+                  </span>
+                </div>
+              </div>
+              {reviewsQuery.isLoading ? (
+                <div className="mt-4 h-24 animate-pulse border border-border bg-muted/30" />
+              ) : (reviewsQuery.data?.items ?? []).length === 0 ? (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  No verified client reviews yet. Complete a booking with {vendor.name} to leave the first rating.
+                </p>
+              ) : (
+                <div className="mt-5 space-y-4">
+                  {(reviewsQuery.data?.items ?? []).map((rev) => (
+                    <article key={rev.id} className="border border-border bg-card p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1">
+                          {Array.from({ length: 5 }).map((_, idx) => (
+                            <Star
+                              key={idx}
+                              className={`size-3.5 ${idx < rev.rating ? "fill-amber-500 text-amber-500" : "text-muted-foreground/30"}`}
+                            />
+                          ))}
+                          <span className="ml-1.5 text-xs font-semibold">{rev.rating}/5</span>
+                          {rev.title && <span className="ml-2 text-sm font-medium text-foreground">· {rev.title}</span>}
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {rev.consumer?.name ?? "Verified client"} · {new Date(rev.createdAt).toLocaleDateString("en-IN")}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm leading-6 text-muted-foreground">{rev.comment}</p>
+                      {rev.vendorReply && (
+                        <p className="mt-2 border-l-2 border-primary pl-3 text-xs text-muted-foreground">
+                          <strong className="text-foreground">Vendor reply:</strong> {rev.vendorReply}
+                        </p>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
 

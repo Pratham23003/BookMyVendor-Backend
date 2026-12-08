@@ -150,6 +150,27 @@ export type NotificationDto = {
   createdAt: string;
 };
 
+export type ReviewDto = {
+  id: string;
+  bookingId: string;
+  vendorId: string;
+  rating: number;
+  title?: string | null;
+  comment: string;
+  status: string;
+  vendorReply?: string | null;
+  vendorRepliedAt?: string | null;
+  createdAt: string;
+  consumer?: { id: string; name: string; image?: string | null };
+  vendor?: { id: string; businessName: string; slug: string };
+};
+
+export type VendorReviewsSummaryDto = {
+  averageRating: number;
+  totalReviews: number;
+  ratingCounts?: Record<string, number>;
+};
+
 export type ConsumerDashboardDto = {
   periodDays: number;
   enquiries: { total: number };
@@ -392,10 +413,22 @@ export const workflowApi = {
   },
 
   createReview(bookingId: string, input: { rating: number; title?: string | undefined; comment: string }) {
-    return apiV1<Record<string, unknown>>(
+    return apiV1<ReviewDto>(
       `/bookings/${encodeURIComponent(bookingId)}/reviews`,
       { method: "POST", body: JSON.stringify(input) }
     );
+  },
+  listMyConsumerReviews(params?: { page?: number; limit?: number }) {
+    return apiV1<{ items: ReviewDto[]; pagination?: NotificationPaginationDto }>(
+      `/reviews/me${toQueryString(params)}`
+    );
+  },
+  listVendorReviews(slug: string, params?: { page?: number; limit?: number }) {
+    return apiV1<{
+      summary: VendorReviewsSummaryDto;
+      items: ReviewDto[];
+      pagination?: NotificationPaginationDto;
+    }>(`/vendors/${encodeURIComponent(slug)}/reviews${toQueryString(params)}`);
   },
 
   listNotifications(params?: { page?: number; limit?: number; unreadOnly?: boolean }) {

@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { BookingPaymentPanel } from "@/components/marketplace/booking-payment-panel";
 import { SiteFooter, SiteHeader, TablePagination } from "@/components/marketplace/shared";
 import { useAuth } from "@/hooks/use-auth";
-import { formatMinorInr, workflowApi, type BookingDto, type EnquiryDto } from "@/lib/workflow-api";
+import { formatMinorInr, workflowApi, type BookingDto, type EnquiryDto, type ReviewDto } from "@/lib/workflow-api";
 
 const REMOVABLE_STATUSES = new Set([
   "DECLINED",
@@ -46,6 +46,8 @@ function BookingsPage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [actionNotice, setActionNotice] = useState("");
   const [reviewBookingId, setReviewBookingId] = useState<string | null>(null);
+  const [selectedRating, setSelectedRating] = useState(5);
+  const [hoverRating, setHoverRating] = useState(0);
   const [expandedPaymentId, setExpandedPaymentId] = useState<string | null>(null);
   const [quoteEnquiryId, setQuoteEnquiryId] = useState<string | null>(null);
   const [quotePolicy, setQuotePolicy] = useState<"FLEXIBLE" | "MODERATE" | "STRICT">("MODERATE");
@@ -331,6 +333,13 @@ function BookingsPage() {
     retry: false,
   });
 
+  const myReviewsQuery = useQuery({
+    queryKey: ["reviews", "me"],
+    queryFn: () => workflowApi.listMyConsumerReviews({ limit: 50 }),
+    enabled: isAuthenticated,
+    retry: false,
+  });
+
   async function runAction(fn: () => Promise<unknown>, successMessage: string) {
     setActionNotice("");
     try {
@@ -355,11 +364,20 @@ function BookingsPage() {
       }),
     onSuccess: async () => {
       setReviewBookingId(null);
-      setActionNotice("Review submitted.");
-      await queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      setSelectedRating(5);
+      setHoverRating(0);
+      setActionNotice("Thank you! Your rating and review have been submitted.");
+      toast.success("Rating and review submitted!", { duration: 3500 });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["bookings"] }),
+        queryClient.invalidateQueries({ queryKey: ["reviews", "me"] }),
+        queryClient.invalidateQueries({ queryKey: ["vendors"] }),
+      ]);
     },
     onError: (err) => {
-      setActionNotice(err instanceof Error ? err.message : "Could not submit review.");
+      const msg = err instanceof Error ? err.message : "Could not submit review.";
+      setActionNotice(msg);
+      toast.error(msg, { duration: 4000 });
     },
   });
 
@@ -370,7 +388,7 @@ function BookingsPage() {
     const titleVal = String(fd.get("title") ?? "").trim();
     reviewMutation.mutate({
       bookingId: reviewBookingId,
-      rating: Number(fd.get("rating") ?? 5),
+      rating: Math.max(1, Math.min(5, selectedRating)),
       ...(titleVal ? { title: titleVal } : {}),
       comment: String(fd.get("comment") ?? "").trim(),
     });
@@ -447,6 +465,10 @@ function BookingsPage() {
       ...(sentQuotesQuery.data?.items ?? []),
       ...(quotationsQuery.data?.items ?? []).filter((q) => q.status === "SENT"),
     ].map((q) => q.enquiryId),
+  );
+
+  const reviewByBookingId = new Map<string, ReviewDto>(
+    (myReviewsQuery.data?.items ?? []).map((rev) => [rev.bookingId, rev]),
   );
 
   const enquiriesPagination = enquiriesQuery.data?.pagination ?? {
@@ -1142,6 +1164,7 @@ function BookingsPage() {
                         const isRemovable = REMOVABLE_STATUSES.has(b.status);
                         const isPaymentOpen = expandedPaymentId === b.id;
                         const isReviewOpen = reviewBookingId === b.id;
+                        const existingReview = reviewByBookingId.get(b.id);
 
                         return (
                           <Fragment key={b.id}>
@@ -1189,15 +1212,40 @@ function BookingsPage() {
                                     <Button size="sm" onClick={() => void runAction(() => workflowApi.markDelivered(b.id), "Marked as delivered.")}>Mark delivered</Button>
                                   )}
                                   {isConsumer && b.status === "IN_PROGRESS" && (
-                                    <Button size="sm" onClick={() => void runAction(() => workflowApi.confirmCompletion(b.id), "Booking completed.")}>Confirm completion</Button>
+                                    <Button
+                                      size="sm"
+                                      onClick={() =>
+                                        void runAction(async () => {
+                                          await workflowApi.confirmCompletion(b.id);
+                                          setSelectedRating(5);
+                                          setHoverRating(0);
+                                          setReviewBookingId(b.id);
+                                        }, "Booking completed! Share your 5-star rating & review below.")
+                                      }
+                                    >
+                                      Confirm completion
+                                    </Button>
                                   )}
                                   {isConsumer && b.status === "COMPLETED" && (
                                     <Button
                                       size="sm"
-                                      variant="outline"
-                                      onClick={() => setReviewBookingId(isReviewOpen ? null : b.id)}
+                                      variant={existingReview ? "ghost" : "outline"}
+                                      onClick={() => {
+                                        if (!isReviewOpen) {
+                                          setSelectedRating(5);
+                                          setHoverRating(0);
+                                        }
+                                        setReviewBookingId(isReviewOpen ? null : b.id);
+                                      }}
                                     >
-                                      <Star className="size-3.5" /> {isReviewOpen ? "Close review" : "Write review"}
+                                      <Star className={`size-3.5 ${existingReview ? "fill-amber-500 text-amber-500" : ""}`} />
+                                      {existingReview
+                                        ? isReviewOpen
+                                          ? "Hide review"
+                                          : `Rated ${existingReview.rating}/5`
+                                        : isReviewOpen
+                                          ? "Close review"
+                                          : "Rate & review"}
                                     </Button>
                                   )}
                                   <Button
@@ -1250,26 +1298,78 @@ function BookingsPage() {
                             {isReviewOpen && (
                               <tr className="bg-muted/15">
                                 <td colSpan={7} className="px-4 py-4">
-                                  <form className="space-y-3" onSubmit={submitReview}>
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                      <div className="space-y-1">
-                                        <Label htmlFor="rev-rating">Rating (1–5)</Label>
-                                        <Input id="rev-rating" name="rating" type="number" min={1} max={5} defaultValue={5} required />
+                                  {existingReview ? (
+                                    <div className="space-y-2 text-sm">
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5">
+                                          {Array.from({ length: 5 }).map((_, index) => {
+                                            const starValue = index + 1;
+                                            return (
+                                              <Star
+                                                key={starValue}
+                                                className={`size-4 ${starValue <= existingReview.rating ? "fill-amber-500 text-amber-500" : "text-muted-foreground/30"}`}
+                                              />
+                                            );
+                                          })}
+                                          <span className="ml-1 font-semibold">{existingReview.rating}/5</span>
+                                        </div>
+                                        <span className="text-xs text-muted-foreground">
+                                          Submitted {new Date(existingReview.createdAt).toLocaleDateString("en-IN")}
+                                        </span>
+                                      </div>
+                                      {existingReview.title && <p className="font-medium text-foreground">{existingReview.title}</p>}
+                                      <p className="text-xs leading-5 text-muted-foreground">{existingReview.comment}</p>
+                                      {existingReview.vendorReply && (
+                                        <p className="border-l-2 border-primary pl-3 text-xs text-muted-foreground">
+                                          <strong className="text-foreground">Vendor reply:</strong> {existingReview.vendorReply}
+                                        </p>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <form className="space-y-3" onSubmit={submitReview}>
+                                      <div className="grid gap-4 sm:grid-cols-2">
+                                        <div className="space-y-1.5">
+                                          <Label>Your rating (out of 5 stars)</Label>
+                                          <div className="flex items-center gap-1.5 pt-1" role="radiogroup" aria-label="Star rating">
+                                            {[1, 2, 3, 4, 5].map((starValue) => {
+                                              const activeStar = starValue <= (hoverRating || selectedRating);
+                                              return (
+                                                <button
+                                                  key={starValue}
+                                                  type="button"
+                                                  aria-label={`Rate ${starValue} out of 5 stars`}
+                                                  aria-pressed={selectedRating === starValue}
+                                                  onMouseEnter={() => setHoverRating(starValue)}
+                                                  onMouseLeave={() => setHoverRating(0)}
+                                                  onClick={() => setSelectedRating(starValue)}
+                                                  className="rounded p-0.5 transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-primary"
+                                                >
+                                                  <Star
+                                                    className={`size-6 ${activeStar ? "fill-amber-500 text-amber-500" : "text-muted-foreground/35"}`}
+                                                  />
+                                                </button>
+                                              );
+                                            })}
+                                            <span className="ml-2 text-xs font-medium text-muted-foreground">
+                                              {selectedRating}/5 ({["Poor", "Fair", "Good", "Very Good", "Excellent"][selectedRating - 1]})
+                                            </span>
+                                          </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                          <Label htmlFor="rev-title">Title (optional)</Label>
+                                          <Input id="rev-title" name="title" placeholder="Wonderful experience" />
+                                        </div>
                                       </div>
                                       <div className="space-y-1">
-                                        <Label htmlFor="rev-title">Title (optional)</Label>
-                                        <Input id="rev-title" name="title" placeholder="Wonderful experience" />
+                                        <Label htmlFor="rev-comment">Review</Label>
+                                        <Textarea id="rev-comment" name="comment" rows={3} minLength={5} placeholder="Share how your event went..." required />
                                       </div>
-                                    </div>
-                                    <div className="space-y-1">
-                                      <Label htmlFor="rev-comment">Review</Label>
-                                      <Textarea id="rev-comment" name="comment" rows={3} minLength={5} required />
-                                    </div>
-                                    <div className="flex gap-2">
-                                      <Button type="submit" size="sm" disabled={reviewMutation.isPending}>Submit review</Button>
-                                      <Button type="button" size="sm" variant="ghost" onClick={() => setReviewBookingId(null)}>Cancel</Button>
-                                    </div>
-                                  </form>
+                                      <div className="flex gap-2">
+                                        <Button type="submit" size="sm" disabled={reviewMutation.isPending}>Submit rating &amp; review</Button>
+                                        <Button type="button" size="sm" variant="ghost" onClick={() => setReviewBookingId(null)}>Cancel</Button>
+                                      </div>
+                                    </form>
+                                  )}
                                 </td>
                               </tr>
                             )}

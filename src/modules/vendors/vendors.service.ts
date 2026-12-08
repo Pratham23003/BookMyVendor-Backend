@@ -46,6 +46,8 @@ export const vendorsService = {
           throw ApiError.conflict('User already owns a vendor business');
         }
 
+        const hasGstin = Boolean(input.gstin);
+
         const vendor = await tx.vendor.create({
           data: {
             ownerId,
@@ -59,9 +61,13 @@ export const vendorsService = {
             state: input.state,
             postalCode: input.postalCode,
             country: input.country,
+            gstin: input.gstin ?? null,
             websiteUrl: input.websiteUrl ?? null,
             socialLinks: input.socialLinks ?? Prisma.JsonNull,
-            verificationStatus: VendorVerificationStatus.UNVERIFIED,
+            verificationStatus: hasGstin
+              ? VendorVerificationStatus.VERIFIED
+              : VendorVerificationStatus.UNVERIFIED,
+            verifiedAt: hasGstin ? new Date() : null,
             isPublished: false,
             operationalStatus: VendorOperationalStatus.ACTIVE,
           },
