@@ -26,6 +26,9 @@ function getSmtpTransporter(): Mail {
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
     secure: env.SMTP_SECURE,
+    connectionTimeout: 8_000,
+    greetingTimeout: 8_000,
+    socketTimeout: 10_000,
     auth: {
       user: env.SMTP_USER,
       pass: env.SMTP_PASS,
