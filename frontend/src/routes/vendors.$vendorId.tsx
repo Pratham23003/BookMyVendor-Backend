@@ -168,10 +168,10 @@ function VendorProfilePage() {
       <SiteHeader />
       <main className="mx-auto max-w-[1440px] px-5 py-6 sm:px-8 lg:px-12 lg:py-8">
         <Link to="/explore" className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"><ArrowLeft className="size-4" /> Back to vendors</Link>
-        <section className="mt-5 grid gap-2 overflow-hidden sm:grid-cols-[1.7fr_0.9fr] sm:grid-rows-2 sm:aspect-[2.4/1]">
-          <img src={cover ?? vendor.cover} alt={`${vendor.name} portfolio`} className="min-h-[250px] w-full object-cover sm:row-span-2" />
-          <img src={detail ?? vendor.cover} alt={`${vendor.name} event detail`} className="hidden size-full object-cover sm:block" />
-          <img src={final ?? vendor.cover} alt={`${vendor.name} celebration detail`} className="hidden size-full object-cover sm:block" />
+        <section className={`mt-5 grid gap-2 overflow-hidden ${vendor.gallery.length >= 3 ? "sm:grid-cols-[1.7fr_0.9fr] sm:grid-rows-2 sm:aspect-[2.4/1]" : vendor.gallery.length === 2 ? "sm:grid-cols-2 sm:aspect-[2.4/1]" : "sm:aspect-[2.4/1]"}`}>
+          <img src={cover ?? vendor.cover} alt={`${vendor.name} portfolio`} className={`min-h-[250px] w-full object-cover ${vendor.gallery.length >= 3 ? "sm:row-span-2" : "sm:h-full"}`} />
+          {detail && <img src={detail} alt={`${vendor.name} event detail`} className="hidden size-full object-cover sm:block" />}
+          {final && <img src={final} alt={`${vendor.name} celebration detail`} className="hidden size-full object-cover sm:block" />}
         </section>
 
         <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">

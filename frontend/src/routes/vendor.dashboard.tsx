@@ -186,7 +186,7 @@ function VendorDashboard() {
         marketplaceApi.listCategories(),
         marketplaceApi.listMyServices().catch(() => ({ services: [] })),
       ]);
-      if ((servicesRes.services ?? []).length === 0 && catsRes.categories.length > 0) {
+      if (catsRes.categories.length > 0) {
         const lowerCat = form.category.toLowerCase();
         const matched =
           catsRes.categories.find(
@@ -199,13 +199,24 @@ function VendorDashboard() {
           form.planDetails.trim().length >= 10
             ? form.planDetails.trim()
             : `${form.planName.trim()} — ${form.planDetails.trim() || "Full event service package"}`.padEnd(10, ".");
-        await marketplaceApi.createMyService({
-          categoryId: matched.id,
-          name: form.planName.trim(),
-          description: planDesc,
-          startingPriceMinor: Math.max(100, Math.round(Number(form.planPrice) * 100)),
-          pricingDescription: form.priceBasis,
-        });
+        const existingServices = servicesRes.services ?? [];
+        if (existingServices.length === 0) {
+          await marketplaceApi.createMyService({
+            categoryId: matched.id,
+            name: form.planName.trim(),
+            description: planDesc,
+            startingPriceMinor: Math.max(100, Math.round(Number(form.planPrice) * 100)),
+            pricingDescription: form.priceBasis,
+          });
+        } else {
+          await marketplaceApi.updateMyService(existingServices[0]!.id, {
+            categoryId: matched.id,
+            name: form.planName.trim(),
+            description: planDesc,
+            startingPriceMinor: Math.max(100, Math.round(Number(form.planPrice) * 100)),
+            pricingDescription: form.priceBasis,
+          });
+        }
       }
 
       try {

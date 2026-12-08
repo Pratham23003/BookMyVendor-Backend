@@ -83,6 +83,7 @@ export type MyVendorProfileDto = {
   country: string;
   websiteUrl?: string | null;
   phoneVerified?: boolean;
+  isPublished?: boolean;
   verificationStatus: string;
   operationalStatus?: string;
 };
@@ -214,6 +215,25 @@ export const marketplaceApi = {
       method: "POST",
       body: JSON.stringify(input),
     });
+  },
+
+  updateMyService(
+    serviceId: string,
+    input: {
+      categoryId?: string;
+      name?: string;
+      description?: string;
+      startingPriceMinor?: number;
+      pricingDescription?: string;
+    },
+  ) {
+    return apiV1<{ service: Record<string, unknown> }>(
+      `/vendors/me/services/${encodeURIComponent(serviceId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      },
+    );
   },
 
   publishMyVendorProfile() {

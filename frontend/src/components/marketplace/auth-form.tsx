@@ -11,6 +11,7 @@ import authCoupleHero from "@/assets/auth-couple-hero.jpg";
 import { AUTH_QUERY_KEY } from "@/hooks/use-auth";
 import { refreshSession } from "@/hooks/use-session";
 import { onboardVendor, signInEmail, signInGoogle, signUpEmail } from "@/lib/api";
+import { marketplaceApi } from "@/lib/marketplace-api";
 import {
   Select,
   SelectContent,
@@ -130,9 +131,17 @@ export function AuthExperience({
         queryClient.invalidateQueries({ queryKey: ["vendors", "me"] }),
       ]);
       toast.success("Signed in successfully! Welcome back.", { duration: 3500 });
-      void navigate({
-        to: isVendorLogin || resolvedUser?.role?.toUpperCase() === "VENDOR" ? "/vendor/dashboard" : "/",
-      });
+      const isVendorAccount = isVendorLogin || resolvedUser?.role?.toUpperCase() === "VENDOR";
+      let targetRoute: "/" | "/vendor/dashboard" | "/bookings" = "/";
+      if (isVendorAccount) {
+        try {
+          const myVendor = await marketplaceApi.getMyVendorProfile();
+          targetRoute = myVendor.vendor?.isPublished ? "/bookings" : "/vendor/dashboard";
+        } catch {
+          targetRoute = "/vendor/dashboard";
+        }
+      }
+      void navigate({ to: targetRoute });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Authentication failed. Please try again.");
     } finally {
