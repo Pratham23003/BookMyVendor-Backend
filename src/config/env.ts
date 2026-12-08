@@ -36,8 +36,9 @@ const envSchema = z.object({
     .url('BETTER_AUTH_URL must be a valid URL')
     .default('http://localhost:5000'),
   TRUSTED_ORIGINS: z.string().optional(),
-  MAIL_PROVIDER: z.enum(['dev-file', 'smtp', 'resend']).default('dev-file'),
+  MAIL_PROVIDER: z.enum(['dev-file', 'smtp', 'resend', 'brevo']).default('dev-file'),
   RESEND_API_KEY: z.string().trim().min(1).optional(),
+  BREVO_API_KEY: z.string().trim().min(1).optional(),
   SMTP_HOST: z.string().trim().min(1).optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
   SMTP_SECURE: z
@@ -117,11 +118,16 @@ const envSchema = z.object({
     .default('debug'),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
-    if (data.MAIL_PROVIDER !== 'smtp' && data.MAIL_PROVIDER !== 'resend') {
+    if (
+      data.MAIL_PROVIDER !== 'smtp' &&
+      data.MAIL_PROVIDER !== 'resend' &&
+      data.MAIL_PROVIDER !== 'brevo'
+    ) {
       ctx.addIssue({
         code: 'custom',
         path: ['MAIL_PROVIDER'],
-        message: 'MAIL_PROVIDER must be set to "smtp" or "resend" in production',
+        message:
+          'MAIL_PROVIDER must be set to "smtp", "resend", or "brevo" in production',
       });
     }
     if (!data.CLOUDINARY_CLOUD_NAME) {
@@ -156,6 +162,14 @@ const envSchema = z.object({
           'PAYMENT_WEBHOOK_SECRET is required in production when payments are enabled',
       });
     }
+  }
+
+  if (data.MAIL_PROVIDER === 'brevo' && !data.BREVO_API_KEY) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['BREVO_API_KEY'],
+      message: 'BREVO_API_KEY is required when MAIL_PROVIDER=brevo',
+    });
   }
 
   if (data.MAIL_PROVIDER === 'resend' && !data.RESEND_API_KEY) {

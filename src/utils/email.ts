@@ -79,6 +79,40 @@ function buildEmailHtml(payload: TransactionalEmailPayload): string {
 export async function sendTransactionalEmail(
   payload: TransactionalEmailPayload
 ): Promise<void> {
+  if (env.MAIL_PROVIDER === 'brevo') {
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': env.BREVO_API_KEY!,
+        'Content-Type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender: {
+          name: 'BookMyVendor',
+          email: env.SMTP_USER ?? '160860031@ggi.ac.in',
+        },
+        to: [{ email: payload.to }],
+        subject: payload.subject,
+        textContent: payload.text,
+        htmlContent: buildEmailHtml(payload),
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`Brevo API error (${response.status}): ${errText}`);
+    }
+
+    const data = (await response.json()) as { messageId?: string };
+    logger.info('Transactional email sent via Brevo', {
+      purpose: payload.purpose,
+      recipient: payload.to,
+      messageId: data.messageId,
+    });
+    return;
+  }
+
   if (env.MAIL_PROVIDER === 'resend') {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
