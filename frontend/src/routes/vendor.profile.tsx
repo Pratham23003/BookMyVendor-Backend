@@ -59,13 +59,17 @@ function VendorProfilePage() {
   const [profile, setProfile] = useState<ProfileData | null>(null);
 
   useEffect(() => {
+    if (isAuthenticated) {
+      setProfile(null);
+      return;
+    }
     try {
       const raw = localStorage.getItem(key);
       if (raw) setProfile(JSON.parse(raw) as ProfileData);
     } catch {
       setProfile(null);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   const myVendorQuery = useQuery({
     queryKey: ["vendors", "me"],
