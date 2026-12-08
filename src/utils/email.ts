@@ -79,8 +79,39 @@ function buildEmailHtml(payload: TransactionalEmailPayload): string {
 export async function sendTransactionalEmail(
   payload: TransactionalEmailPayload
 ): Promise<void> {
+  if (env.MAIL_PROVIDER === 'resend') {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: env.MAIL_FROM ?? 'BookMyVendor <onboarding@resend.dev>',
+        to: [payload.to],
+        subject: payload.subject,
+        text: payload.text,
+        html: buildEmailHtml(payload),
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`Resend API error (${response.status}): ${errText}`);
+    }
+
+    const data = (await response.json()) as { id?: string };
+    logger.info('Transactional email sent via Resend', {
+      purpose: payload.purpose,
+      recipient: payload.to,
+      messageId: data.id,
+    });
+    return;
+  }
+
   if (env.MAIL_PROVIDER === 'smtp') {
-    const transporter = getSmtpTransporter();
+
+  const transporter = getSmtpTransporter();
     const info = await transporter.sendMail({
       from: env.MAIL_FROM ?? env.SMTP_USER,
       to: payload.to,
