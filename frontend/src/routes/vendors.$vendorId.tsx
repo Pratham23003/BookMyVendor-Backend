@@ -12,25 +12,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { SiteFooter, SiteHeader } from "@/components/marketplace/shared";
 import { useAuth } from "@/hooks/use-auth";
 import { mapPublicProfileToVendor, marketplaceApi } from "@/lib/marketplace-api";
-import { formatRupees, vendors } from "@/lib/marketplace-data";
+import { formatRupees } from "@/lib/marketplace-data";
 import { workflowApi } from "@/lib/workflow-api";
 
 export const Route = createFileRoute("/vendors/$vendorId")({
-  head: ({ params }) => {
-    const vendor = vendors.find((item) => item.id === params.vendorId);
-    const title = vendor ? `${vendor.name} | ${vendor.category} | BookMyVendor` : "Vendor profile | BookMyVendor";
-    const description = vendor ? `${vendor.description} ${vendor.location}.` : "Explore event professional profiles on BookMyVendor.";
-    return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "website" },
-        { name: "twitter:card", content: "summary_large_image" },
-      ],
-    };
-  },
+  head: () => ({
+    meta: [
+      { title: "Vendor profile | BookMyVendor" },
+      { name: "description", content: "Explore event professional profiles on BookMyVendor." },
+      { property: "og:title", content: "Vendor profile | BookMyVendor" },
+      { property: "og:description", content: "Explore event professional profiles on BookMyVendor." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: VendorProfilePage,
 });
 
@@ -45,7 +40,6 @@ function VendorProfilePage() {
   const [enquiryNotice, setEnquiryNotice] = useState("");
   const [submittingEnquiry, setSubmittingEnquiry] = useState(false);
   const [bookingSent, setBookingSent] = useState(false);
-  const staticFallback = vendors.find((item) => item.id === vendorId);
 
   const profileQuery = useQuery({
     queryKey: ["vendors", "detail", vendorId],
@@ -53,7 +47,7 @@ function VendorProfilePage() {
     retry: false,
   });
 
-  if (profileQuery.isLoading && !staticFallback) {
+  if (profileQuery.isLoading) {
     return (
       <div>
         <SiteHeader />
@@ -67,7 +61,7 @@ function VendorProfilePage() {
 
   const vendor = profileQuery.data
     ? mapPublicProfileToVendor(profileQuery.data)
-    : staticFallback;
+    : undefined;
 
   if (!vendor) {
     return <main className="flex min-h-screen flex-col items-center justify-center px-5 text-center"><h1 className="font-serif text-4xl">We couldn't find that profile.</h1><Button className="mt-5" asChild><Link to="/explore">Explore vendors</Link></Button></main>;

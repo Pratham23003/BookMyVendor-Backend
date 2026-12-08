@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SearchPanel, SiteFooter, SiteHeader, TrustNote, VendorCard } from "@/components/marketplace/shared";
 import { useSession } from "@/hooks/use-session";
 import { mapDiscoveryVendorToCard, marketplaceApi } from "@/lib/marketplace-api";
-import { vendorCategories, vendors } from "@/lib/marketplace-data";
+import { vendorCategories } from "@/lib/marketplace-data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -33,7 +33,7 @@ function HomePage() {
     retry: false,
   });
   const liveVendors = featuredQuery.data?.items.map(mapDiscoveryVendorToCard) ?? [];
-  const featuredVendors = liveVendors.length > 0 ? liveVendors : vendors;
+  const featuredVendors = liveVendors;
   return (
     <div>
       <SiteHeader />
@@ -83,38 +83,48 @@ function HomePage() {
               </Link>
             </div>
             <div className="mt-2 space-y-1">
-              {featuredVendors
-                .filter((vendor) => vendor.available)
-                .slice(0, 4)
-                .map((vendor) => (
-                  <Link
-                    key={vendor.id}
-                    to="/vendors/$vendorId"
-                    params={{ vendorId: vendor.id }}
-                    className="group flex items-center gap-3 rounded-xl p-2 transition-all duration-200 hover:bg-white/10"
-                  >
-                    <img
-                      src={vendor.cover}
-                      alt={vendor.name}
-                      className="size-11 shrink-0 rounded-lg object-cover ring-1 ring-white/15 transition-transform duration-300 group-hover:scale-105"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-serif text-[15px] font-medium leading-tight text-white">
-                        {vendor.name}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11.5px] text-white/65">
-                        {vendor.category} · {vendor.location.split(",")[0]}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white">
-                        <Star className="size-3 fill-accent text-accent" />
-                        {vendor.rating.toFixed(1)}
-                      </span>
-                      <ArrowUpRight className="size-3.5 text-white/40 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white" />
-                    </div>
-                  </Link>
-                ))}
+              {featuredQuery.isLoading ? (
+                Array.from({ length: 3 }).map((_, idx) => (
+                  <div key={idx} className="h-14 animate-pulse rounded-xl bg-white/10" />
+                ))
+              ) : featuredVendors.filter((vendor) => vendor.available).length > 0 ? (
+                featuredVendors
+                  .filter((vendor) => vendor.available)
+                  .slice(0, 4)
+                  .map((vendor) => (
+                    <Link
+                      key={vendor.id}
+                      to="/vendors/$vendorId"
+                      params={{ vendorId: vendor.id }}
+                      className="group flex items-center gap-3 rounded-xl p-2 transition-all duration-200 hover:bg-white/10"
+                    >
+                      <img
+                        src={vendor.cover}
+                        alt={vendor.name}
+                        className="size-11 shrink-0 rounded-lg object-cover ring-1 ring-white/15 transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-serif text-[15px] font-medium leading-tight text-white">
+                          {vendor.name}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11.5px] text-white/65">
+                          {vendor.category} · {vendor.location.split(",")[0]}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white">
+                          <Star className="size-3 fill-accent text-accent" />
+                          {vendor.rating.toFixed(1)}
+                        </span>
+                        <ArrowUpRight className="size-3.5 text-white/40 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white" />
+                      </div>
+                    </Link>
+                  ))
+              ) : (
+                <p className="px-2 py-4 text-xs text-white/70">
+                  Browse verified event professionals in Explore.
+                </p>
+              )}
             </div>
           </div>
         </section>
@@ -137,9 +147,24 @@ function HomePage() {
               <div><p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">A few good finds</p><h2 className="mt-2 font-serif text-3xl font-medium sm:text-4xl">People who make it feel personal.</h2></div>
               <Button variant="outline" className="bg-card" asChild><Link to="/explore">Explore the marketplace <ArrowRight className="size-4" /></Link></Button>
             </div>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {featuredVendors.slice(0, 3).map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}
-            </div>
+            {featuredQuery.isLoading ? (
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 3 }).map((_, idx) => (
+                  <div key={idx} className="h-[360px] animate-pulse border border-border bg-card" />
+                ))}
+              </div>
+            ) : featuredVendors.length > 0 ? (
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {featuredVendors.slice(0, 3).map((vendor) => <VendorCard key={vendor.id} vendor={vendor} />)}
+              </div>
+            ) : (
+              <div className="border border-dashed border-border bg-card px-6 py-12 text-center">
+                <p className="font-serif text-xl text-foreground">Verified vendors will appear here once published.</p>
+                <Button variant="outline" className="mt-4" asChild>
+                  <Link to="/explore">Browse Explore</Link>
+                </Button>
+              </div>
+            )}
           </div>
         </section>
 

@@ -114,7 +114,9 @@ export async function signUpEmail(payload: {
   password: string;
 }) {
   const callbackURL =
-    typeof window !== "undefined" ? `${window.location.origin}/login` : "http://localhost:8080/login";
+    typeof window !== "undefined"
+      ? `${window.location.origin}/email-verified`
+      : "http://localhost:8080/email-verified";
   return apiFetch<{ user: AuthUser }>("/api/auth/sign-up/email", {
     method: "POST",
     body: JSON.stringify({ ...payload, callbackURL }),
