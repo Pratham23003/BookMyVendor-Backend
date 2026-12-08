@@ -118,8 +118,16 @@ function VendorDashboard() {
   const activeIndex = steps.findIndex((step) => step.id === active);
 
   function update<K extends keyof Setup>(key: K, value: Setup[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
-    setSaved(false);
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ ...next, published }));
+        setSaved(true);
+      } catch {
+        setSaved(false);
+      }
+      return next;
+    });
   }
   async function saveDraft() {
     try {
