@@ -36,7 +36,10 @@ export function BookingPaymentPanel({ booking, isConsumer, user, onStatusMessage
   const remainingInr = Math.round(remainingMinor / 100);
   const canPayAdvance = isConsumer && !isClosedBooking && booking.status === "AWAITING_PAYMENT";
   const canPayBalance =
-    isConsumer && !isClosedBooking && (booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") && remainingMinor > 0;
+    isConsumer &&
+    !isClosedBooking &&
+    (booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS" || booking.status === "COMPLETED") &&
+    remainingMinor > 0;
   const canCheckRefund =
     isConsumer && booking.paidAmountMinor > 0 && (booking.status === "CANCELLED" || booking.status === "EXPIRED");
 

@@ -599,6 +599,12 @@ export const bookingsService = {
         );
       }
 
+      if (current.paidAmountMinor < current.totalAmountMinor) {
+        throw ApiError.conflict(
+          'Cannot confirm completion until the full booking amount is paid'
+        );
+      }
+
       const now = new Date();
       await tx.booking.update({
         where: { id: current.id },
