@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -100,10 +101,14 @@ function VendorProfilePage() {
   const deleteServiceMutation = useMutation({
     mutationFn: (serviceId: string) => marketplaceApi.deleteMyService(serviceId),
     onSuccess: () => {
+      toast.success("Service package deleted.");
       void queryClient.invalidateQueries({ queryKey: ["vendors", "me", "services"] });
       if (remoteVendor?.id) {
         void queryClient.invalidateQueries({ queryKey: ["vendors", "public", remoteVendor.id] });
       }
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Could not delete service package.");
     },
   });
 

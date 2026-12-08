@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
@@ -134,8 +135,10 @@ function VendorDashboard() {
       localStorage.setItem(storageKey, JSON.stringify({ ...form, published }));
       setSaved(true);
       setNotice("Draft saved locally.");
+      toast.success("Draft saved locally.");
     } catch {
       setNotice("This browser could not save the draft. Check its storage settings and try again.");
+      toast.error("Could not save draft locally.");
     }
   }
   async function publishProfile() {
@@ -256,9 +259,12 @@ function VendorDashboard() {
       localStorage.setItem(storageKey, JSON.stringify({ ...form, published: true }));
       setPublished(true);
       setSaved(true);
+      toast.success("Vendor profile & service plan saved.");
       await queryClient.invalidateQueries({ queryKey: ["vendors", "me"] });
     } catch (error) {
-      setNotice(error instanceof ApiClientError ? error.message : "Unable to save vendor profile.");
+      const message = error instanceof ApiClientError ? error.message : "Unable to save vendor profile.";
+      setNotice(message);
+      toast.error(message);
     } finally {
       setSavingRemote(false);
     }
