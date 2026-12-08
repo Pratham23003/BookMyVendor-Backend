@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SiteFooter, SiteHeader, VendorCard } from "@/components/marketplace/shared";
 import { mapDiscoveryVendorToCard, marketplaceApi } from "@/lib/marketplace-api";
-import { filterVendors, formatRupees, vendorCategories, vendors, type VendorSort } from "@/lib/marketplace-data";
+import { formatRupees, vendorCategories, type VendorSort } from "@/lib/marketplace-data";
 
 const searchSchema = z.object({
   q: z.string().optional(),
@@ -79,20 +79,8 @@ function ExplorePage() {
     retry: false,
   });
 
-  const fallbackResults = filterVendors(vendors, {
-    query,
-    location,
-    category,
-    maxPrice,
-    availableOnly,
-    sortBy,
-    ...(minRating !== undefined ? { minRating } : {}),
-  });
-  const liveResults = vendorsQuery.data?.items.map(mapDiscoveryVendorToCard);
-  const results =
-    vendorsQuery.isError || !liveResults || liveResults.length === 0
-      ? fallbackResults
-      : liveResults;
+  const liveResults = (vendorsQuery.data?.items ?? []).map(mapDiscoveryVendorToCard);
+  const results = availableOnly ? liveResults.filter((v) => v.available) : liveResults;
 
   const hasFilters = Boolean(
     query || location || eventDate || category !== "All services" || maxPrice < 200000 || minRating || availableOnly,
@@ -344,7 +332,23 @@ function ExplorePage() {
                 </div>
               </div>
 
-              {results.length > 0 ? (
+              {vendorsQuery.isLoading ? (
+                <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                  {Array.from({ length: 6 }).map((_, index) => (
+                    <div key={index} className="h-[360px] animate-pulse border border-border bg-card" />
+                  ))}
+                </div>
+              ) : vendorsQuery.isError ? (
+                <div className="border border-dashed border-border bg-card px-6 py-16 text-center">
+                  <h2 className="font-serif text-2xl">Unable to load vendors right now.</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Please make sure the backend server is reachable and try again.
+                  </p>
+                  <Button variant="outline" className="mt-5" onClick={() => void vendorsQuery.refetch()}>
+                    Retry
+                  </Button>
+                </div>
+              ) : results.length > 0 ? (
                 <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                   {results.map((vendor) => (
                     <VendorCard key={vendor.id} vendor={vendor} />
