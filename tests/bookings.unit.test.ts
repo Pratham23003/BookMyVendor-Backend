@@ -8,10 +8,13 @@ import {
 } from '../src/modules/bookings/bookings.policies.js';
 
 describe('Phase 6.2 — Booking Deadlines & Cancellation Matrix Unit Tests', () => {
-  it('computes 24h vendor approval and 30m payment deadlines clamped to serviceStartAt', () => {
+  it('computes 24h vendor approval and tiered payment deadlines clamped to serviceStartAt', () => {
     const base = new Date('2026-12-10T10:00:00.000Z');
-    const farService = new Date('2026-12-20T10:00:00.000Z');
-    const nearService = new Date('2026-12-10T10:20:00.000Z');
+    const veryFarService = new Date('2026-12-30T10:00:00.000Z'); // 20d -> 48h
+    const farService = new Date('2026-12-20T10:00:00.000Z'); // 10d -> 24h
+    const midService = new Date('2026-12-12T10:00:00.000Z'); // 2d -> 6h
+    const shortService = new Date('2026-12-10T20:00:00.000Z'); // 10h -> 30m
+    const nearService = new Date('2026-12-10T10:20:00.000Z'); // 20m -> clamped
 
     assert.equal(
       computeVendorApprovalDeadline(base, farService).toISOString(),
@@ -22,7 +25,19 @@ describe('Phase 6.2 — Booking Deadlines & Cancellation Matrix Unit Tests', () 
       nearService.toISOString()
     );
     assert.equal(
+      computePaymentDeadline(base, veryFarService).toISOString(),
+      '2026-12-12T10:00:00.000Z'
+    );
+    assert.equal(
       computePaymentDeadline(base, farService).toISOString(),
+      '2026-12-11T10:00:00.000Z'
+    );
+    assert.equal(
+      computePaymentDeadline(base, midService).toISOString(),
+      '2026-12-10T16:00:00.000Z'
+    );
+    assert.equal(
+      computePaymentDeadline(base, shortService).toISOString(),
       '2026-12-10T10:30:00.000Z'
     );
     assert.equal(
