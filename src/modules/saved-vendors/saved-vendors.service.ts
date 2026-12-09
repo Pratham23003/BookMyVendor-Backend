@@ -36,7 +36,8 @@ export const savedVendorsService = {
     const items = records.map((record) => {
       const v = record.vendor;
       const isAvailable =
-        v.verificationStatus === VendorVerificationStatus.VERIFIED &&
+        v.verificationStatus !== VendorVerificationStatus.REJECTED &&
+        v.verificationStatus !== VendorVerificationStatus.REVOKED &&
         v.operationalStatus === VendorOperationalStatus.ACTIVE &&
         v.isPublished === true &&
         v.owner.status === AccountStatus.ACTIVE &&

@@ -60,7 +60,8 @@ export const enquiriesService = {
     }
 
     const isVendorEligible =
-      vendor.verificationStatus === VendorVerificationStatus.VERIFIED &&
+      vendor.verificationStatus !== VendorVerificationStatus.REJECTED &&
+      vendor.verificationStatus !== VendorVerificationStatus.REVOKED &&
       vendor.operationalStatus === VendorOperationalStatus.ACTIVE &&
       vendor.isPublished === true &&
       vendor.owner.status === AccountStatus.ACTIVE &&
