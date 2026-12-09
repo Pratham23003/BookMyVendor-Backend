@@ -82,3 +82,11 @@ export function formatRupees(amount: number) {
     maximumFractionDigits: 0,
   }).format(amount);
 }
+
+export function hasVendorRating(rating: number, reviewCount: number) {
+  return reviewCount > 0 && rating > 0;
+}
+
+export function formatVendorRating(rating: number, reviewCount: number) {
+  return hasVendorRating(rating, reviewCount) ? rating.toFixed(1) : "No rating";
+}

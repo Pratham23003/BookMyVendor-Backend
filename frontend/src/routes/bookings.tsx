@@ -46,7 +46,7 @@ function BookingsPage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const [actionNotice, setActionNotice] = useState("");
   const [reviewBookingId, setReviewBookingId] = useState<string | null>(null);
-  const [selectedRating, setSelectedRating] = useState(5);
+  const [selectedRating, setSelectedRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [expandedPaymentId, setExpandedPaymentId] = useState<string | null>(null);
   const [quoteEnquiryId, setQuoteEnquiryId] = useState<string | null>(null);
@@ -364,7 +364,7 @@ function BookingsPage() {
       }),
     onSuccess: async () => {
       setReviewBookingId(null);
-      setSelectedRating(5);
+      setSelectedRating(0);
       setHoverRating(0);
       setActionNotice("Thank you! Your rating and review have been submitted.");
       toast.success("Rating and review submitted!", { duration: 3500 });
@@ -372,6 +372,7 @@ function BookingsPage() {
         queryClient.invalidateQueries({ queryKey: ["bookings"] }),
         queryClient.invalidateQueries({ queryKey: ["reviews", "me"] }),
         queryClient.invalidateQueries({ queryKey: ["vendors"] }),
+        queryClient.invalidateQueries({ queryKey: ["vendor-reviews"] }),
       ]);
     },
     onError: (err) => {
@@ -384,11 +385,15 @@ function BookingsPage() {
   function submitReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!reviewBookingId) return;
+    if (selectedRating < 1 || selectedRating > 5) {
+      toast.error("Please select a star rating from 1 to 5.");
+      return;
+    }
     const fd = new FormData(event.currentTarget);
     const titleVal = String(fd.get("title") ?? "").trim();
     reviewMutation.mutate({
       bookingId: reviewBookingId,
-      rating: Math.max(1, Math.min(5, selectedRating)),
+      rating: selectedRating,
       ...(titleVal ? { title: titleVal } : {}),
       comment: String(fd.get("comment") ?? "").trim(),
     });
@@ -1217,7 +1222,7 @@ function BookingsPage() {
                                       onClick={() =>
                                         void runAction(async () => {
                                           await workflowApi.confirmCompletion(b.id);
-                                          setSelectedRating(5);
+                                          setSelectedRating(0);
                                           setHoverRating(0);
                                           setReviewBookingId(b.id);
                                         }, "Booking completed! Share your 5-star rating & review below.")
@@ -1232,7 +1237,7 @@ function BookingsPage() {
                                       variant={existingReview ? "ghost" : "outline"}
                                       onClick={() => {
                                         if (!isReviewOpen) {
-                                          setSelectedRating(5);
+                                          setSelectedRating(0);
                                           setHoverRating(0);
                                         }
                                         setReviewBookingId(isReviewOpen ? null : b.id);
@@ -1351,7 +1356,9 @@ function BookingsPage() {
                                               );
                                             })}
                                             <span className="ml-2 text-xs font-medium text-muted-foreground">
-                                              {selectedRating}/5 ({["Poor", "Fair", "Good", "Very Good", "Excellent"][selectedRating - 1]})
+                                              {selectedRating > 0
+                                                ? `${selectedRating}/5 (${["Poor", "Fair", "Good", "Very Good", "Excellent"][selectedRating - 1]})`
+                                                : "No rating"}
                                             </span>
                                           </div>
                                         </div>

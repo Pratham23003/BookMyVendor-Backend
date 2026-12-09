@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SiteFooter, SiteHeader } from "@/components/marketplace/shared";
 import { useAuth } from "@/hooks/use-auth";
 import { mapPublicProfileToVendor, marketplaceApi } from "@/lib/marketplace-api";
-import { formatRupees } from "@/lib/marketplace-data";
+import { formatRupees, formatVendorRating, hasVendorRating } from "@/lib/marketplace-data";
 import { workflowApi } from "@/lib/workflow-api";
 
 export const Route = createFileRoute("/vendors/$vendorId")({
@@ -186,7 +186,26 @@ function VendorProfilePage() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">{vendor.category}</p>
                 <h1 className="mt-2 font-serif text-4xl font-medium sm:text-5xl">{vendor.name}</h1>
-                <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground"><span className="inline-flex items-center gap-1.5"><MapPin className="size-4" />{vendor.location}</span><span className="inline-flex items-center gap-1.5"><Star className="size-4 fill-accent text-accent" /><strong className="text-foreground">{vendor.rating.toFixed(1)}</strong> ({vendor.reviewCount} reviews)</span></p>
+                <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5"><MapPin className="size-4" />{vendor.location}</span>
+                  {(() => {
+                    const effectiveCount = reviewsQuery.data?.summary.totalReviews ?? vendor.reviewCount;
+                    const effectiveAvg = reviewsQuery.data?.summary.averageRating ?? vendor.rating;
+                    const isRated = hasVendorRating(effectiveAvg, effectiveCount);
+                    return (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Star className={`size-4 ${isRated ? "fill-accent text-accent" : "text-muted-foreground/50"}`} />
+                        {isRated ? (
+                          <>
+                            <strong className="text-foreground">{formatVendorRating(effectiveAvg, effectiveCount)}</strong> ({effectiveCount} {effectiveCount === 1 ? "review" : "reviews"})
+                          </>
+                        ) : (
+                          <span>No rating</span>
+                        )}
+                      </span>
+                    );
+                  })()}
+                </p>
               </div>
               <Button
                 variant="outline"
@@ -252,15 +271,28 @@ function VendorProfilePage() {
                   <p className="text-xs font-semibold uppercase tracking-[0.13em] text-primary">Client feedback</p>
                   <h2 className="mt-1 font-serif text-2xl">Ratings &amp; reviews</h2>
                 </div>
-                <div className="flex items-center gap-1.5 text-sm">
-                  <Star className="size-4 fill-accent text-accent" />
-                  <span className="font-semibold">
-                    {(reviewsQuery.data?.summary.averageRating ?? vendor.rating).toFixed(1)} / 5
-                  </span>
-                  <span className="text-muted-foreground">
-                    ({reviewsQuery.data?.summary.totalReviews ?? vendor.reviewCount} reviews)
-                  </span>
-                </div>
+                {(() => {
+                  const effectiveCount = reviewsQuery.data?.summary.totalReviews ?? vendor.reviewCount;
+                  const effectiveAvg = reviewsQuery.data?.summary.averageRating ?? vendor.rating;
+                  const isRated = hasVendorRating(effectiveAvg, effectiveCount);
+                  return (
+                    <div className="flex items-center gap-1.5 text-sm">
+                      <Star className={`size-4 ${isRated ? "fill-accent text-accent" : "text-muted-foreground/50"}`} />
+                      {isRated ? (
+                        <>
+                          <span className="font-semibold">
+                            {formatVendorRating(effectiveAvg, effectiveCount)} / 5
+                          </span>
+                          <span className="text-muted-foreground">
+                            ({effectiveCount} {effectiveCount === 1 ? "review" : "reviews"})
+                          </span>
+                        </>
+                      ) : (
+                        <span className="font-medium text-muted-foreground">No rating</span>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
               {reviewsQuery.isLoading ? (
                 <div className="mt-4 h-24 animate-pulse border border-border bg-muted/30" />
