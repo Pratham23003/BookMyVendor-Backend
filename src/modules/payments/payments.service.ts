@@ -234,6 +234,26 @@ export const paymentsService = {
         throw ApiError.conflict('Booking is already fully paid');
       }
 
+      const retryCutoff = new Date(Date.now() - 10 * 60 * 1000);
+      await tx.payment.updateMany({
+        where: {
+          bookingId: booking.id,
+          paymentType: 'BALANCE',
+          status: {
+            in: [
+              PaymentTransactionStatus.CREATED,
+              PaymentTransactionStatus.PENDING,
+            ],
+          },
+          createdAt: { lt: retryCutoff },
+        },
+        data: {
+          status: PaymentTransactionStatus.FAILED,
+          failedAt: new Date(),
+          failureReason: 'Payment retry window (10m) expired',
+        },
+      });
+
       const pendingBalance = await paymentsRepository.sumPendingBalancePayments(
         booking.id,
         tx
