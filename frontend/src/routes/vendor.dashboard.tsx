@@ -3,8 +3,8 @@ import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  ArrowRight, BadgeCheck, BriefcaseBusiness, Camera, Check, ChevronRight,
-  CircleHelp, Clock3, Eye, FileCheck2, Globe2, Home, ImagePlus, MapPin, MessageCircle,
+  ArrowRight, BadgeCheck, BriefcaseBusiness, Camera, Check, CheckCircle2, ChevronRight,
+  CircleHelp, Clock3, Eye, FileCheck2, Globe2, Home, ImagePlus, Landmark, MapPin, MessageCircle,
   Save, ShieldCheck, Sparkles, Store, Upload, UserRound, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,10 +30,26 @@ type Setup = {
   city: string; serviceArea: string; about: string; planName: string; planPrice: string;
   planDetails: string; priceBasis: string; availability: string; responseTime: string; accepting: boolean;
   portfolio: string[];
+  bankAccountHolder: string;
+  bankName: string;
+  bankAccountType: "SAVINGS" | "CURRENT";
+  bankAccountNumber: string;
+  bankConfirmAccountNumber: string;
+  bankIfsc: string;
+  bankBranch: string;
+  bankUpiId: string;
 };
 const blankSetup: Setup = {
   owner: "", business: "", email: "", phone: "", category: "", city: "", serviceArea: "",
   about: "", planName: "", planPrice: "", planDetails: "", priceBasis: "per-event", availability: "", responseTime: "Within 24 hours", accepting: true, portfolio: [],
+  bankAccountHolder: "",
+  bankName: "",
+  bankAccountType: "CURRENT",
+  bankAccountNumber: "",
+  bankConfirmAccountNumber: "",
+  bankIfsc: "",
+  bankBranch: "",
+  bankUpiId: "",
 };
 const steps = [
   { id: "business", label: "Business details", icon: UserRound, hint: "Your business identity and contact details" },
@@ -41,6 +57,7 @@ const steps = [
   { id: "plans", label: "Service plans", icon: BriefcaseBusiness, hint: "Show what clients can book or ask about" },
   { id: "portfolio", label: "Portfolio", icon: Camera, hint: "Give clients a feel for your work" },
   { id: "availability", label: "Availability", icon: Clock3, hint: "Set expectations for new enquiries" },
+  { id: "bank", label: "Bank account", icon: Landmark, hint: "Add payout bank details for client settlements" },
   { id: "verification", label: "Verification", icon: ShieldCheck, hint: "Build confidence with clear checks" },
 ] as const;
 type StepId = typeof steps[number]["id"];
@@ -150,14 +167,30 @@ function VendorDashboard() {
   const isPhoneVerified = Boolean(myVendorQuery.data?.vendor?.phoneVerified);
   const isVendorVerified = vendorVerificationStatus === "VERIFIED" && hasGstin;
 
+  const cleanAccountNumber = form.bankAccountNumber.replace(/\D/g, "");
+  const cleanConfirmAccountNumber = form.bankConfirmAccountNumber.replace(/\D/g, "");
+  const cleanIfsc = form.bankIfsc.trim().toUpperCase();
+  const isAccountNumberValid = /^\d{9,18}$/.test(cleanAccountNumber);
+  const isAccountNumberMatch = cleanAccountNumber.length > 0 && cleanAccountNumber === cleanConfirmAccountNumber;
+  const isIfscValid = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc);
+  const isUpiValid = !form.bankUpiId.trim() || /^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z0-9]{2,}$/.test(form.bankUpiId.trim());
+
   const complete = useMemo(() => ({
     business: Boolean(form.owner.trim() && form.business.trim() && form.email.trim() && form.phone.trim()),
     services: Boolean(form.category && form.city.trim() && form.serviceArea.trim() && form.about.trim()),
     plans: Boolean(form.planName.trim() && Number(form.planPrice) > 0 && form.planDetails.trim()),
     portfolio: form.portfolio.length > 0,
     availability: Boolean(form.availability && form.responseTime),
+    bank: Boolean(
+      form.bankAccountHolder.trim() &&
+      form.bankName.trim() &&
+      isAccountNumberValid &&
+      isAccountNumberMatch &&
+      isIfscValid &&
+      isUpiValid,
+    ),
     verification: isVendorVerified,
-  }), [form, isVendorVerified]);
+  }), [form, isVendorVerified, isAccountNumberValid, isAccountNumberMatch, isIfscValid, isUpiValid]);
   const doneCount = Object.values(complete).filter(Boolean).length;
   const progress = Math.round((doneCount / steps.length) * 100);
   const activeIndex = steps.findIndex((step) => step.id === active);
@@ -451,6 +484,161 @@ function VendorDashboard() {
                   <div className="space-y-2"><Label htmlFor="availability">Availability notes</Label><Textarea id="availability" value={form.availability} onChange={(e) => update("availability", e.target.value)} placeholder="e.g. Weekends available; please enquire 3–4 weeks ahead" rows={4} /></div>
                   <div className="space-y-2"><Label>Typical response time</Label><Select value={form.responseTime} onValueChange={(v) => update("responseTime", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Within a few hours">Within a few hours</SelectItem><SelectItem value="Within 24 hours">Within 24 hours</SelectItem><SelectItem value="Within 2 days">Within 2 days</SelectItem></SelectContent></Select></div>
                   <InfoNote icon={<Clock3 className="size-4" />}>Availability is an indication only. Confirm the date with a client before agreeing to a booking.</InfoNote>
+                </>}
+                {active === "bank" && <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field
+                      label="Account holder name"
+                      value={form.bankAccountHolder}
+                      onChange={(v) => update("bankAccountHolder", v)}
+                      placeholder="e.g. Aarav Mehta or Studio Pvt Ltd"
+                    />
+                    <Field
+                      label="Bank name"
+                      value={form.bankName}
+                      onChange={(v) => update("bankName", v)}
+                      placeholder="e.g. HDFC Bank, SBI, ICICI Bank"
+                    />
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label>Account type</Label>
+                      <Select
+                        value={form.bankAccountType}
+                        onValueChange={(v) => update("bankAccountType", v as "SAVINGS" | "CURRENT")}
+                      >
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="CURRENT">Current account</SelectItem>
+                          <SelectItem value="SAVINGS">Savings account</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="bank-ifsc">IFSC code</Label>
+                      <Input
+                        id="bank-ifsc"
+                        value={form.bankIfsc}
+                        maxLength={11}
+                        onChange={(e) => update("bankIfsc", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                        placeholder="e.g. HDFC0001234"
+                        className="font-mono uppercase"
+                      />
+                      {form.bankIfsc.trim().length > 0 && !isIfscValid && (
+                        <p className="text-xs text-destructive">Enter a valid 11-character IFSC code (e.g. HDFC0001234).</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="bank-account-number">Account number</Label>
+                      <Input
+                        id="bank-account-number"
+                        inputMode="numeric"
+                        maxLength={18}
+                        value={form.bankAccountNumber}
+                        onChange={(e) => update("bankAccountNumber", e.target.value.replace(/\D/g, ""))}
+                        placeholder="9 to 18 digit account number"
+                        className="font-mono"
+                      />
+                      {cleanAccountNumber.length > 0 && !isAccountNumberValid && (
+                        <p className="text-xs text-destructive">Account number must be between 9 and 18 digits.</p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="bank-confirm-account-number">Confirm account number</Label>
+                      <Input
+                        id="bank-confirm-account-number"
+                        inputMode="numeric"
+                        maxLength={18}
+                        value={form.bankConfirmAccountNumber}
+                        onChange={(e) => update("bankConfirmAccountNumber", e.target.value.replace(/\D/g, ""))}
+                        placeholder="Re-enter account number"
+                        className="font-mono"
+                      />
+                      {cleanConfirmAccountNumber.length > 0 && !isAccountNumberMatch && (
+                        <p className="text-xs text-destructive">Account numbers do not match.</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field
+                      label="Branch name (optional)"
+                      value={form.bankBranch}
+                      onChange={(v) => update("bankBranch", v)}
+                      placeholder="e.g. Connaught Place, New Delhi"
+                    />
+                    <div className="space-y-2">
+                      <Label htmlFor="bank-upi-id">UPI ID (optional)</Label>
+                      <Input
+                        id="bank-upi-id"
+                        value={form.bankUpiId}
+                        onChange={(e) => update("bankUpiId", e.target.value.trim())}
+                        placeholder="e.g. yourbusiness@okhdfcbank"
+                      />
+                      {form.bankUpiId.trim().length > 0 && !isUpiValid && (
+                        <p className="text-xs text-destructive">Enter a valid UPI ID (e.g. name@bank).</p>
+                      )}
+                    </div>
+                  </div>
+                  {complete.bank && (
+                    <div className="flex items-start gap-3 border border-olive/30 bg-olive/10 p-4 text-sm">
+                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-olive" />
+                      <div>
+                        <p className="font-medium text-foreground">
+                          {form.bankName.trim()} · •••• {cleanAccountNumber.slice(-4)}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {form.bankAccountHolder.trim()} · {form.bankAccountType === "CURRENT" ? "Current" : "Savings"} · IFSC {cleanIfsc}
+                          {form.bankUpiId.trim() ? ` · UPI ${form.bankUpiId.trim()}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        if (!form.bankAccountHolder.trim() || !form.bankName.trim()) {
+                          setNotice("Please enter both account holder name and bank name.");
+                          toast.error("Please enter both account holder name and bank name.");
+                          return;
+                        }
+                        if (!isAccountNumberValid) {
+                          setNotice("Please enter a valid 9 to 18 digit bank account number.");
+                          toast.error("Please enter a valid 9 to 18 digit bank account number.");
+                          return;
+                        }
+                        if (!isAccountNumberMatch) {
+                          setNotice("Account number and confirm account number do not match.");
+                          toast.error("Account numbers do not match.");
+                          return;
+                        }
+                        if (!isIfscValid) {
+                          setNotice("Please enter a valid 11-character IFSC code (e.g. HDFC0001234).");
+                          toast.error("Please enter a valid 11-character IFSC code.");
+                          return;
+                        }
+                        if (!isUpiValid) {
+                          setNotice("Please enter a valid UPI ID or leave it blank.");
+                          toast.error("Invalid UPI ID format.");
+                          return;
+                        }
+                        try {
+                          localStorage.setItem(storageKey, JSON.stringify({ ...form, published }));
+                          setSaved(true);
+                          setNotice("Bank account details saved locally in this browser.");
+                          toast.success("Bank account details saved locally.");
+                        } catch {
+                          setNotice("This browser could not save bank account details.");
+                          toast.error("Could not save bank account details locally.");
+                        }
+                      }}
+                    >
+                      <Save className="size-4" /> Save bank details
+                    </Button>
+                  </div>
+                  <InfoNote icon={<Landmark className="size-4" />}>Bank account details are stored locally in your browser preview only and are not transmitted to backend servers.</InfoNote>
                 </>}
                 {active === "verification" && <>
                   <div className="flex items-start gap-4 border border-border bg-background p-4">
