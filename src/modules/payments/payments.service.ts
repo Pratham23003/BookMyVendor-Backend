@@ -238,7 +238,7 @@ export const paymentsService = {
       await tx.payment.updateMany({
         where: {
           bookingId: booking.id,
-          paymentType: 'BALANCE',
+          purpose: 'BALANCE',
           status: {
             in: [
               PaymentTransactionStatus.CREATED,
