@@ -451,7 +451,7 @@ export const quotationsService = {
       }
 
       return quotationsRepository.findById(current.id, tx);
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     return sanitizeQuotation(sent!);
   },
@@ -804,7 +804,7 @@ export const quotationsService = {
       });
 
       return quotationsRepository.findById(current.id, tx);
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     return sanitizeQuotation(rejected!);
   },
@@ -872,7 +872,7 @@ export const quotationsService = {
       });
 
       return quotationsRepository.findById(current.id, tx);
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     return sanitizeQuotation(withdrawn!);
   },
