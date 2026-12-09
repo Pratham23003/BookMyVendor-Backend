@@ -69,7 +69,9 @@ export function buildPublicVendorEligibilityWhere(
   now: Date = new Date()
 ): Prisma.VendorWhereInput {
   return {
-    verificationStatus: VendorVerificationStatus.VERIFIED,
+    verificationStatus: {
+      notIn: [VendorVerificationStatus.REJECTED, VendorVerificationStatus.REVOKED],
+    },
     operationalStatus: VendorOperationalStatus.ACTIVE,
     isPublished: true,
     owner: {

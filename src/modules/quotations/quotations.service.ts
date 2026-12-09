@@ -37,7 +37,8 @@ function assertVendorEligible(vendor: {
   services: Array<{ id: string }>;
 }): void {
   const eligible =
-    vendor.verificationStatus === VendorVerificationStatus.VERIFIED &&
+    vendor.verificationStatus !== VendorVerificationStatus.REJECTED &&
+    vendor.verificationStatus !== VendorVerificationStatus.REVOKED &&
     vendor.operationalStatus === VendorOperationalStatus.ACTIVE &&
     vendor.isPublished === true &&
     vendor.owner.status === AccountStatus.ACTIVE &&
