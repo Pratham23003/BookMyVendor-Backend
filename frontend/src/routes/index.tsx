@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SearchPanel, SiteFooter, SiteHeader, TrustNote, VendorCard } from "@/components/marketplace/shared";
 import { useSession } from "@/hooks/use-session";
 import { mapDiscoveryVendorToCard, marketplaceApi } from "@/lib/marketplace-api";
-import { vendorCategories } from "@/lib/marketplace-data";
+import { formatVendorRating, hasVendorRating, vendorCategories } from "@/lib/marketplace-data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -113,8 +113,8 @@ function HomePage() {
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white">
-                          <Star className="size-3 fill-accent text-accent" />
-                          {vendor.rating.toFixed(1)}
+                          <Star className={`size-3 ${hasVendorRating(vendor.rating, vendor.reviewCount) ? "fill-accent text-accent" : "text-white/50"}`} />
+                          {formatVendorRating(vendor.rating, vendor.reviewCount)}
                         </span>
                         <ArrowUpRight className="size-3.5 text-white/40 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-white" />
                       </div>

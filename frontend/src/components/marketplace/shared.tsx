@@ -26,7 +26,7 @@ import { AUTH_QUERY_KEY } from "@/hooks/use-auth";
 import { useSession } from "@/hooks/use-session";
 import { workflowApi } from "@/lib/workflow-api";
 import brandLogoMark from "@/assets/bookmyvendor-mark.png";
-import { formatRupees, type Vendor } from "@/lib/marketplace-data";
+import { formatRupees, formatVendorRating, hasVendorRating, type Vendor } from "@/lib/marketplace-data";
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
@@ -384,9 +384,15 @@ export function VendorCard({ vendor }: { vendor: Vendor }) {
               )}
             </h3>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-sm font-semibold">
-            <Star className="size-4 fill-accent text-accent" /> {vendor.rating.toFixed(1)}
-          </span>
+          {(() => {
+            const rated = hasVendorRating(vendor.rating, vendor.reviewCount);
+            return (
+              <span className={`inline-flex shrink-0 items-center gap-1 pt-0.5 text-sm ${rated ? "font-semibold" : "font-medium text-muted-foreground"}`}>
+                <Star className={`size-4 ${rated ? "fill-accent text-accent" : "text-muted-foreground/50"}`} />
+                {formatVendorRating(vendor.rating, vendor.reviewCount)}
+              </span>
+            );
+          })()}
         </div>
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><MapPin className="size-3.5" />{vendor.location}</p>
         <p className="line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">{vendor.description}</p>
