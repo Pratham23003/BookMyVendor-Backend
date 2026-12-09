@@ -149,6 +149,11 @@ export const vendorsService = {
     if (input.country !== undefined) {
       updateData.country = input.country;
     }
+    if (input.gstin !== undefined) {
+      updateData.gstin = input.gstin;
+      updateData.verificationStatus = VendorVerificationStatus.VERIFIED;
+      updateData.verifiedAt = currentVendor.verifiedAt ?? new Date();
+    }
     if (input.websiteUrl !== undefined) {
       updateData.websiteUrl = input.websiteUrl;
     }
@@ -236,9 +241,6 @@ export const vendorsService = {
     }
 
     const reasons: string[] = [];
-    if (vendor.verificationStatus !== VendorVerificationStatus.VERIFIED) {
-      reasons.push('Vendor must be VERIFIED before publishing');
-    }
     if (vendor.operationalStatus !== VendorOperationalStatus.ACTIVE) {
       reasons.push('Vendor operational status must be ACTIVE');
     }

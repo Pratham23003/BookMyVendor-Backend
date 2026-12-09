@@ -73,6 +73,7 @@ export const updateVendorProfileSchema = z
     state: z.string().trim().min(2).max(80).optional(),
     postalCode: z.string().trim().min(3).max(20).optional(),
     country: z.string().trim().min(2).max(80).optional(),
+    gstin: gstinSchema,
     websiteUrl: httpUrlSchema.nullable().optional(),
     socialLinks: socialLinksSchema.nullable().optional(),
   })

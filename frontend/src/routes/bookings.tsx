@@ -51,6 +51,9 @@ function BookingsPage() {
   const [expandedPaymentId, setExpandedPaymentId] = useState<string | null>(null);
   const [quoteEnquiryId, setQuoteEnquiryId] = useState<string | null>(null);
   const [quotePolicy, setQuotePolicy] = useState<"FLEXIBLE" | "MODERATE" | "STRICT">("MODERATE");
+  const [quoteTotalInput, setQuoteTotalInput] = useState("");
+  const [quoteAdvanceInput, setQuoteAdvanceInput] = useState("");
+  const [quoteFormError, setQuoteFormError] = useState("");
   const [sendingQuote, setSendingQuote] = useState(false);
   const [showTrash, setShowTrash] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -402,14 +405,39 @@ function BookingsPage() {
   async function handleCreateAndSendQuote(event: FormEvent<HTMLFormElement>, enquiry: EnquiryDto) {
     event.preventDefault();
     setActionNotice("");
+    setQuoteFormError("");
     const fd = new FormData(event.currentTarget);
     const title = String(fd.get("title") ?? "").trim();
     const totalInr = Number(fd.get("totalInr") ?? 0);
     const advanceInr = Number(fd.get("advanceInr") ?? 0);
     const serviceRequirements = String(fd.get("serviceRequirements") ?? "").trim();
 
-    if (title.length < 3 || serviceRequirements.length < 10 || totalInr <= 0 || advanceInr <= 0 || advanceInr > totalInr) {
-      setActionNotice("Enter a valid quote title, requirements (10+ chars), total price, and advance amount.");
+    if (title.length < 3) {
+      const msg = "Quote title must be at least 3 characters.";
+      setQuoteFormError(msg);
+      setActionNotice(msg);
+      toast.error(msg);
+      return;
+    }
+    if (serviceRequirements.length < 10) {
+      const msg = "Service deliverables must be at least 10 characters.";
+      setQuoteFormError(msg);
+      setActionNotice(msg);
+      toast.error(msg);
+      return;
+    }
+    if (!Number.isFinite(totalInr) || totalInr <= 0 || !Number.isFinite(advanceInr) || advanceInr <= 0) {
+      const msg = "Enter a valid total amount and advance amount.";
+      setQuoteFormError(msg);
+      setActionNotice(msg);
+      toast.error(msg);
+      return;
+    }
+    if (advanceInr > totalInr) {
+      const msg = "Advance payment cannot be greater than total amount.";
+      setQuoteFormError(msg);
+      setActionNotice(msg);
+      toast.error(msg);
       return;
     }
 
@@ -435,13 +463,20 @@ function BookingsPage() {
       });
       await workflowApi.sendQuotation(draft.id);
       setQuoteEnquiryId(null);
+      setQuoteTotalInput("");
+      setQuoteAdvanceInput("");
+      setQuoteFormError("");
       setActionNotice("Quotation sent to client!");
+      toast.success("Quotation sent to client!");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["enquiries"] }),
         queryClient.invalidateQueries({ queryKey: ["quotations"] }),
       ]);
     } catch (err) {
-      setActionNotice(err instanceof Error ? err.message : "Could not send quotation.");
+      const msg = err instanceof Error ? err.message : "Could not send quotation.";
+      setQuoteFormError(msg);
+      setActionNotice(msg);
+      toast.error(msg);
     } finally {
       setSendingQuote(false);
     }
@@ -890,7 +925,15 @@ function BookingsPage() {
                                   </Button>
                                   {!isMine && active && (
                                     <>
-                                      <Button size="sm" onClick={() => setQuoteEnquiryId(quoteEnquiryId === enq.id ? null : enq.id)}>
+                                      <Button
+                                        size="sm"
+                                        onClick={() => {
+                                          setQuoteTotalInput("");
+                                          setQuoteAdvanceInput("");
+                                          setQuoteFormError("");
+                                          setQuoteEnquiryId(quoteEnquiryId === enq.id ? null : enq.id);
+                                        }}
+                                      >
                                         <Send className="size-3.5" /> {hasSentQuote ? "Send new quote" : "Send quote"}
                                       </Button>
                                       <Button size="sm" variant="ghost" onClick={() => void runAction(() => workflowApi.declineEnquiry(enq.id), "Booking request declined.")}>
@@ -927,11 +970,41 @@ function BookingsPage() {
                                     <div className="grid gap-3 sm:grid-cols-3">
                                       <div className="space-y-1">
                                         <Label htmlFor={`q-total-${enq.id}`}>Total amount (INR)</Label>
-                                        <Input id={`q-total-${enq.id}`} name="totalInr" type="number" min={500} required />
+                                        <Input
+                                          id={`q-total-${enq.id}`}
+                                          name="totalInr"
+                                          type="number"
+                                          min={500}
+                                          value={quoteTotalInput}
+                                          onChange={(e) => {
+                                            setQuoteTotalInput(e.target.value);
+                                            setQuoteFormError("");
+                                          }}
+                                          required
+                                        />
                                       </div>
                                       <div className="space-y-1">
                                         <Label htmlFor={`q-adv-${enq.id}`}>Advance required (INR)</Label>
-                                        <Input id={`q-adv-${enq.id}`} name="advanceInr" type="number" min={100} required />
+                                        <Input
+                                          id={`q-adv-${enq.id}`}
+                                          name="advanceInr"
+                                          type="number"
+                                          min={100}
+                                          value={quoteAdvanceInput}
+                                          onChange={(e) => {
+                                            setQuoteAdvanceInput(e.target.value);
+                                            setQuoteFormError("");
+                                          }}
+                                          required
+                                        />
+                                        {quoteTotalInput.trim() !== "" &&
+                                          quoteAdvanceInput.trim() !== "" &&
+                                          Number(quoteTotalInput) > 0 &&
+                                          Number(quoteAdvanceInput) > Number(quoteTotalInput) && (
+                                            <p className="text-xs font-medium text-destructive">
+                                              Advance payment cannot be greater than total amount.
+                                            </p>
+                                          )}
                                       </div>
                                       <div className="space-y-1">
                                         <Label>Cancellation policy</Label>
@@ -949,11 +1022,26 @@ function BookingsPage() {
                                       <Label htmlFor={`q-req-${enq.id}`}>Service deliverables</Label>
                                       <Textarea id={`q-req-${enq.id}`} name="serviceRequirements" rows={2} minLength={10} defaultValue={enq.requirements} required />
                                     </div>
+                                    {quoteFormError && (
+                                      <p role="alert" className="text-xs font-medium text-destructive">{quoteFormError}</p>
+                                    )}
                                     <div className="flex gap-2">
                                       <Button type="submit" size="sm" disabled={sendingQuote}>
                                         {sendingQuote ? "Sending..." : "Create & send quote"}
                                       </Button>
-                                      <Button type="button" size="sm" variant="ghost" onClick={() => setQuoteEnquiryId(null)}>Cancel</Button>
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => {
+                                          setQuoteEnquiryId(null);
+                                          setQuoteTotalInput("");
+                                          setQuoteAdvanceInput("");
+                                          setQuoteFormError("");
+                                        }}
+                                      >
+                                        Cancel
+                                      </Button>
                                     </div>
                                   </form>
                                 </td>

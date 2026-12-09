@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { BrandMark } from "@/components/marketplace/shared";
 import { useAuth } from "@/hooks/use-auth";
 import { ApiClientError } from "@/lib/api-client";
+import { isValidGstin } from "@/lib/api";
 import { authApi } from "@/lib/auth-api";
 import { marketplaceApi } from "@/lib/marketplace-api";
 import { formatRupees, vendorCategories } from "@/lib/marketplace-data";
@@ -30,6 +31,7 @@ type Setup = {
   city: string; serviceArea: string; about: string; planName: string; planPrice: string;
   planDetails: string; priceBasis: string; availability: string; responseTime: string; accepting: boolean;
   portfolio: string[];
+  gstin: string;
   bankAccountHolder: string;
   bankName: string;
   bankAccountType: "SAVINGS" | "CURRENT";
@@ -42,6 +44,7 @@ type Setup = {
 const blankSetup: Setup = {
   owner: "", business: "", email: "", phone: "", category: "", city: "", serviceArea: "",
   about: "", planName: "", planPrice: "", planDetails: "", priceBasis: "per-event", availability: "", responseTime: "Within 24 hours", accepting: true, portfolio: [],
+  gstin: "",
   bankAccountHolder: "",
   bankName: "",
   bankAccountType: "CURRENT",
@@ -158,6 +161,7 @@ function VendorDashboard() {
       city: [vendor.city, vendor.state].filter(Boolean).join(", ") || current.city,
       serviceArea: vendor.addressLine || current.serviceArea,
       about: vendor.description || current.about,
+      gstin: vendor.gstin || current.gstin,
     }));
     setPublished(true);
   }, [myVendorQuery.data, user?.name]);
@@ -165,7 +169,9 @@ function VendorDashboard() {
   const vendorVerificationStatus = myVendorQuery.data?.vendor?.verificationStatus;
   const hasGstin = Boolean(myVendorQuery.data?.vendor?.gstin?.trim());
   const isPhoneVerified = Boolean(myVendorQuery.data?.vendor?.phoneVerified);
-  const isVendorVerified = vendorVerificationStatus === "VERIFIED" && hasGstin;
+  const trimmedGstin = form.gstin.trim().toUpperCase();
+  const isGstinValidOrEmpty = !trimmedGstin || isValidGstin(trimmedGstin);
+  const isVendorVerified = (vendorVerificationStatus === "VERIFIED" && hasGstin) || Boolean(trimmedGstin && isValidGstin(trimmedGstin));
 
   const cleanAccountNumber = form.bankAccountNumber.replace(/\D/g, "");
   const cleanConfirmAccountNumber = form.bankConfirmAccountNumber.replace(/\D/g, "");
@@ -189,8 +195,8 @@ function VendorDashboard() {
       isIfscValid &&
       isUpiValid,
     ),
-    verification: isVendorVerified,
-  }), [form, isVendorVerified, isAccountNumberValid, isAccountNumberMatch, isIfscValid, isUpiValid]);
+    verification: Boolean(form.owner.trim() && form.business.trim() && form.email.trim() && form.phone.trim() && isGstinValidOrEmpty),
+  }), [form, isGstinValidOrEmpty, isAccountNumberValid, isAccountNumberMatch, isIfscValid, isUpiValid]);
   const doneCount = Object.values(complete).filter(Boolean).length;
   const progress = Math.round((doneCount / steps.length) * 100);
   const activeIndex = steps.findIndex((step) => step.id === active);
@@ -237,6 +243,12 @@ function VendorDashboard() {
       setNotice("Please write at least 20 characters in 'About your work' before publishing.");
       return;
     }
+    if (trimmedGstin && !isValidGstin(trimmedGstin)) {
+      const msg = "Enter a valid 15-character GSTIN (e.g. 27ABCDE1234F1Z5) or leave GST blank.";
+      setNotice(msg);
+      toast.error(msg);
+      return;
+    }
     const [rawCity = "", rawState = ""] = form.city.split(",").map((part) => part.trim());
     const city = rawCity || form.city.trim();
     const state = rawState || city;
@@ -254,6 +266,7 @@ function VendorDashboard() {
           addressLine,
           city,
           state,
+          ...(trimmedGstin ? { gstin: trimmedGstin } : {}),
         });
         setNotice("Vendor profile updated on BookMyVendor.");
       } else {
@@ -267,6 +280,7 @@ function VendorDashboard() {
           state,
           postalCode: "110001",
           country: "India",
+          ...(trimmedGstin ? { gstin: trimmedGstin } : {}),
         });
       }
 
@@ -646,13 +660,36 @@ function VendorDashboard() {
                       {isVendorVerified ? <BadgeCheck className="size-5" /> : <ShieldCheck className="size-5" />}
                     </span>
                     <div>
-                      <p className="font-medium">Status: {vendorVerificationStatus ?? "Not onboarded"}</p>
+                      <p className="font-medium">
+                        {isVendorVerified ? "GST Verified badge active" : "Ready to publish (GST optional)"}
+                      </p>
                       <p className="mt-1 text-sm leading-6 text-muted-foreground">
                         {isVendorVerified
-                          ? "Verified vendor badge granted — GST number verified during registration."
-                          : "The Verified badge is granted only to vendors who register with a valid GST number (GSTIN)."}
+                          ? "Verified vendor badge granted — valid 15-character GSTIN added."
+                          : "GSTIN is completely optional. You can publish your vendor profile without GST, or add a GSTIN below anytime to display the Verified badge."}
                       </p>
                     </div>
+                  </div>
+                  <div className="space-y-2 border border-border p-4">
+                    <Label htmlFor="vendor-gstin">
+                      GSTIN <span className="font-normal text-muted-foreground">(optional)</span>
+                    </Label>
+                    <Input
+                      id="vendor-gstin"
+                      value={form.gstin}
+                      maxLength={15}
+                      onChange={(e) => update("gstin", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                      placeholder="e.g. 27ABCDE1234F1Z5 (leave blank if not GST registered)"
+                      className="font-mono uppercase"
+                    />
+                    {trimmedGstin.length > 0 && !isValidGstin(trimmedGstin) && (
+                      <p className="text-xs text-destructive">
+                        Enter a valid 15-character GSTIN (e.g. 27ABCDE1234F1Z5) or leave it blank.
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Optional: vendors registered with a valid GST number automatically receive the Verified badge on Discovery.
+                    </p>
                   </div>
                   {isAuthenticated && myVendorQuery.data?.vendor && (
                     myVendorQuery.data.vendor.phoneVerified ? (
@@ -687,7 +724,7 @@ function VendorDashboard() {
             </section>
 
             <aside className="space-y-4 xl:sticky xl:top-24">
-              <div className="overflow-hidden border border-border bg-card shadow-marketplace"><div className="relative h-36 bg-secondary/70"><div className="absolute inset-0 flex items-center justify-center text-primary/50"><Sparkles className="size-8" /></div><div className="absolute -bottom-7 left-5 flex size-14 items-center justify-center rounded-full border-4 border-card bg-primary text-xl font-semibold text-primary-foreground">{form.business.trim().charAt(0) || "Y"}</div></div><div className="px-5 pb-5 pt-10"><div className="flex items-start justify-between gap-2"><div><p className="font-serif text-xl">{form.business || "Your business name"}</p><p className="mt-1 text-xs text-muted-foreground">{form.category || "Service category"}</p></div>{published && <span className="inline-flex items-center gap-1 rounded-full bg-olive/10 px-2 py-1 text-[10px] font-medium text-olive"><Globe2 className="size-3" /> Published</span>}</div><p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3.5" />{form.city || "Your location"}{form.serviceArea ? ` · serves ${form.serviceArea}` : ""}</p><p className="mt-4 line-clamp-3 text-sm leading-5 text-muted-foreground">{form.about || "Your introduction will appear here. Share your approach and the kind of work you love doing."}</p><div className="mt-4 border-t border-border pt-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Starting price</p><p className="mt-1 font-semibold">{form.planPrice && Number(form.planPrice) > 0 ? formatRupees(Number(form.planPrice)) : "Add a service plan"}</p><p className="mt-2 text-xs text-muted-foreground">{form.planName || "Plan name"}</p></div><div className={`mt-4 flex items-center gap-2 border-t border-border pt-4 text-xs ${isVendorVerified ? "font-medium text-olive" : "text-muted-foreground"}`}><BadgeCheck className={`size-4 ${isVendorVerified ? "text-olive" : "text-muted-foreground"}`} /> {isVendorVerified ? "Verified vendor badge" : vendorVerificationStatus === "PENDING_REVIEW" ? "Verification under review" : isPhoneVerified ? "Phone verified · Badge pending" : "Verification not completed"}</div><Button type="button" variant="outline" className="mt-4 w-full" asChild><a href="/vendor/profile"><Eye className="size-4" /> Preview profile</a></Button></div></div>
+              <div className="overflow-hidden border border-border bg-card shadow-marketplace"><div className="relative h-36 bg-secondary/70"><div className="absolute inset-0 flex items-center justify-center text-primary/50"><Sparkles className="size-8" /></div><div className="absolute -bottom-7 left-5 flex size-14 items-center justify-center rounded-full border-4 border-card bg-primary text-xl font-semibold text-primary-foreground">{form.business.trim().charAt(0) || "Y"}</div></div><div className="px-5 pb-5 pt-10"><div className="flex items-start justify-between gap-2"><div><p className="font-serif text-xl">{form.business || "Your business name"}</p><p className="mt-1 text-xs text-muted-foreground">{form.category || "Service category"}</p></div>{published && <span className="inline-flex items-center gap-1 rounded-full bg-olive/10 px-2 py-1 text-[10px] font-medium text-olive"><Globe2 className="size-3" /> Published</span>}</div><p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3.5" />{form.city || "Your location"}{form.serviceArea ? ` · serves ${form.serviceArea}` : ""}</p><p className="mt-4 line-clamp-3 text-sm leading-5 text-muted-foreground">{form.about || "Your introduction will appear here. Share your approach and the kind of work you love doing."}</p><div className="mt-4 border-t border-border pt-4"><p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Starting price</p><p className="mt-1 font-semibold">{form.planPrice && Number(form.planPrice) > 0 ? formatRupees(Number(form.planPrice)) : "Add a service plan"}</p><p className="mt-2 text-xs text-muted-foreground">{form.planName || "Plan name"}</p></div><div className={`mt-4 flex items-center gap-2 border-t border-border pt-4 text-xs ${isVendorVerified ? "font-medium text-olive" : "text-muted-foreground"}`}><BadgeCheck className={`size-4 ${isVendorVerified ? "text-olive" : "text-muted-foreground"}`} /> {isVendorVerified ? "GST Verified badge" : isPhoneVerified ? "Phone verified · GST optional" : "GST optional · Ready to publish"}</div><Button type="button" variant="outline" className="mt-4 w-full" asChild><a href="/vendor/profile"><Eye className="size-4" /> Preview profile</a></Button></div></div>
               <div className="border border-border bg-secondary/35 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-primary">Ready to publish?</p><p className="mt-2 text-sm leading-5 text-muted-foreground">At minimum, add your business contact, a service area and one priced service plan. Verification can be completed separately.</p><div className="mt-3 space-y-2">{(["business", "services", "plans"] as const).map((id) => { const label = steps.find((step) => step.id === id)?.label; return <p key={id} className="flex items-center gap-2 text-xs"><span className={`flex size-4 items-center justify-center rounded-full ${complete[id] ? "bg-olive text-white" : "border border-border text-muted-foreground"}`}>{complete[id] ? <Check className="size-3" /> : <span className="size-1 rounded-full bg-current" />}</span>{label}</p>; })}</div><button type="button" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary" onClick={publishProfile}>Review publishing requirements <ChevronRight className="size-3.5" /></button></div>
               <p className="flex items-start gap-2 px-1 text-[11px] leading-4 text-muted-foreground">
                 <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />{" "}
